@@ -1,0 +1,103 @@
+{
+  "name": "Echo 4 - Documents (list)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "echo-docs",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7684f9dd-431a-4238-8a87-6c62d94b8ac7",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -128
+      ],
+      "webhookId": "1b3ee10a-bce2-4c20-b331-f04563a00cef",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "v8R7YfZKG1dwNmr7",
+          "name": "header auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(json_agg(t ORDER BY t.doc_date DESC NULLS LAST, t.id DESC), '[]'::json) AS documents\nFROM (\n  SELECT d.id, d.title, d.project, d.author, d.doc_date, d.source_type,\n    (SELECT left(ku.content, 280) FROM knowledge_units ku\n      WHERE ku.doc_id = d.id AND ku.unit_type = 'chunk'\n      ORDER BY ku.chunk_index LIMIT 1) AS preview\n  FROM documents d\n  WHERE d.status = 'processed'\n  ORDER BY d.doc_date DESC NULLS LAST, d.id DESC\n  LIMIT 200\n) t;",
+        "options": {}
+      },
+      "id": "080c97c4-fd11-4220-aa82-97705a6e2d2d",
+      "name": "List Documents",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        -128
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "XAtCJ05CltFhf9Jw",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { documents: $json.documents || [] } }}",
+        "options": {}
+      },
+      "id": "e06415b8-10ce-46e2-bd9b-2de29b81b96e",
+      "name": "Respond Documents",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        -128
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "List Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Documents": {
+      "main": [
+        [
+          {
+            "node": "Respond Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "27b8e3f8-b841-4e05-8d61-3bbbb5919772",
+  "meta": {
+    "instanceId": "aea0ae1ffaeb9c0b17aa5f55125c9b1ff18f1399dbd106c400704fbaf0b07c59"
+  },
+  "nodeGroups": [],
+  "id": "AVQETkiOGP0LfdXa",
+  "tags": []
+}

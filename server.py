@@ -32,9 +32,10 @@ HERE = Path(__file__).resolve().parent
 
 # Only these three endpoints are forwarded. Nothing else can be reached through this server.
 ROUTES = {
-    "ingest":   {"path": "echo-ingest",   "timeout": 170},
-    "ask":      {"path": "echo-ask",      "timeout": 90},
-    "discover": {"path": "echo-discover", "timeout": 90},
+    "ingest":    {"path": "echo-ingest",   "timeout": 170},
+    "ask":       {"path": "echo-ask",      "timeout": 90},
+    "discover":  {"path": "echo-discover", "timeout": 90},
+    "documents": {"path": "echo-docs",     "timeout": 30},
 }
 
 app = Flask(__name__)
@@ -112,7 +113,7 @@ def build_payload(name, d):
 
 @app.get("/")
 def home():
-    return send_file(HERE / "index.html")      # serve this one file only, never the folder
+    return send_file(HERE / "index2.html")      # serve this one file only, never the folder
 
 
 @app.get("/api/health")

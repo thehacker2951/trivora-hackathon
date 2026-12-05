@@ -377,10 +377,10 @@
 
         <!-- Right: Status Pill, Clear View, Login / Intro Replay -->
         <div class="flex items-center flex-wrap gap-2">
-          <button type="button" onclick="openWebhookModal()" id="mode-badge" title="Configure n8n Webhooks or Toggle Live Mode" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/35 hover:bg-amber-500/25 transition-all">
-            <span id="mode-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="mode-label">Demo Mode</span>
-          </button>
+          <span id="mode-badge" title="Connection to the Echo server and n8n" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-slate-500/15 text-slate-300 border border-slate-400/35">
+            <span id="mode-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="mode-label">Connecting...</span>
+          </span>
 
           <button type="button" onclick="toggleClearView()" class="clear-view-btn hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900/75 hover:bg-sky-500/20 text-sky-200 border border-sky-400/25 transition-all">
             <span>🌌 Clear View</span>
@@ -398,7 +398,7 @@
 
       <!-- ==================== TAB 1: ECHO RADAR ==================== -->
       <section id="tab-radar" class="tab-content active grid-view grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Left Panel: Issue Input & Demo Triggers -->
+        <!-- Left Panel: Issue Input -->
         <div class="lg:col-span-5 glass-card rounded-2xl p-5 sm:p-6">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-base font-bold text-white flex items-center gap-2">
@@ -408,24 +408,6 @@
             <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25">
               Proactive
             </span>
-          </div>
-
-          <!-- 3 One-Click Demo Triggers -->
-          <div class="mb-4">
-            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2">
-              Quick-Fill Demo Scenarios
-            </div>
-            <div class="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-              <button type="button" onclick="triggerDemoScenario('timeout')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-400/30 transition-all text-left">
-                A. Project B 504 Timeout
-              </button>
-              <button type="button" onclick="triggerDemoScenario('apikey')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-200 border border-red-400/30 transition-all text-left">
-                B. 180-Day API Policy Conflict
-              </button>
-              <button type="button" onclick="triggerDemoScenario('cloudfast')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 border border-rose-400/30 transition-all text-left">
-                C. CloudFast Storage Proposal
-              </button>
-            </div>
           </div>
 
           <form id="radar-form" class="space-y-4">
@@ -456,25 +438,17 @@
               <div>
                 <h2 class="text-base font-bold text-white">Echo Radar — Proactive Alert Feed</h2>
                 <p id="radar-status-text" class="text-xs text-slate-400 mt-0.5">
-                  Standing by. Click a Demo Scenario or paste an issue to scan Supabase pgvector memory.
+                  Standing by. Paste an issue or proposal to scan the organizational memory.
                 </p>
               </div>
             </div>
             <span id="radar-indexed-badge" class="self-start sm:self-center text-[11px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 px-2.5 py-1 rounded-lg">
-              8 Docs Indexed
+              Loading...
             </span>
           </div>
 
           <!-- Active Echo Alert Output Card -->
-          <div id="radar-result-slot">
-            <div class="rounded-xl border border-dashed border-sky-400/20 bg-slate-950/40 p-6 text-center">
-              <i data-lucide="sparkles" class="w-6 h-6 text-sky-400/80 mx-auto mb-2"></i>
-              <p class="text-sm font-medium text-slate-200">No Active Echo Alert Yet</p>
-              <p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                Click <strong class="text-amber-300">A. Project B 504 Timeout</strong> on the left to watch Project Echo automatically surface Team Alpha's forgotten Redis fix.
-              </p>
-            </div>
-          </div>
+          <div id="radar-result-slot"></div>
 
           <!-- Recent Alert History -->
           <div>
@@ -575,7 +549,7 @@
               <i data-lucide="folder-archive" class="w-4 h-4 text-sky-400"></i>
               <span>Indexed Memory Log</span>
             </h2>
-            <span id="vault-count-label" class="text-xs font-mono text-sky-300">8 records</span>
+            <span id="vault-count-label" class="text-xs font-mono text-sky-300">0 records</span>
           </div>
 
           <!-- Search Filter -->
@@ -611,19 +585,9 @@
           <!-- Messages Feed -->
           <div id="chat-messages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"></div>
 
-          <!-- Starter Chips & Input Bar -->
+          <!-- Question suggestions (built from the database) & Input Bar -->
           <div class="p-4 border-t border-sky-400/15 bg-slate-950/55 space-y-3">
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="askStarter('How did we fix the 504 timeout?')" class="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-500/20 border border-sky-400/25 text-xs text-sky-200 transition-all">
-                How did we fix the 504 timeout?
-              </button>
-              <button type="button" onclick="askStarter('What is our current cloud storage vendor?')" class="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-500/20 border border-sky-400/25 text-xs text-sky-200 transition-all">
-                What is our current cloud storage vendor?
-              </button>
-              <button type="button" onclick="askStarter('Are there any API key policy conflicts?')" class="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-500/20 border border-sky-400/25 text-xs text-sky-200 transition-all">
-                Are there any API key policy conflicts?
-              </button>
-            </div>
+            <div id="chat-chips" class="flex flex-wrap gap-2"></div>
 
             <form id="chat-form" class="flex gap-2.5">
               <input id="chat-input" type="text" required placeholder="Ask about past decisions, technical fixes, or company policies..." class="glass-input flex-1 rounded-xl px-4 py-3 text-sm" />
@@ -636,64 +600,6 @@
         </div>
       </section>
     </main>
-  </div>
-
-  <!-- ==================== 4. n8n WEBHOOK CONFIG MODAL ==================== -->
-  <div id="webhook-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-    <div class="glass-card rounded-2xl max-w-lg w-full p-6 border border-sky-400/25">
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2">
-          <i data-lucide="webhook" class="w-5 h-5 text-sky-400"></i>
-          <h3 class="text-base font-bold text-white">n8n Webhook Configuration</h3>
-        </div>
-        <button type="button" onclick="closeWebhookModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <p class="text-xs text-slate-400 mb-4 leading-relaxed">
-        Paste Member 2's Production n8n Webhook URLs below to switch from offline <strong class="text-amber-300">Demo Mode</strong> to <strong class="text-emerald-300">Live n8n Mode</strong>. Saved locally in your browser.
-      </p>
-
-      <form id="webhook-form" class="space-y-3.5">
-        <div>
-          <label for="wh-upload" class="block text-xs font-mono text-slate-300 mb-1">1. Upload / Ingest Webhook URL</label>
-          <input id="wh-upload" type="url" placeholder="https://your-n8n.app/webhook/echo-ingest" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
-        </div>
-        <div>
-          <label for="wh-chat" class="block text-xs font-mono text-slate-300 mb-1">2. Chat / Q&amp;A Webhook URL</label>
-          <input id="wh-chat" type="url" placeholder="https://your-n8n.app/webhook/echo-ask" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
-        </div>
-        <div>
-          <label for="wh-discovery" class="block text-xs font-mono text-slate-300 mb-1">3. Issue Discovery Webhook URL</label>
-          <input id="wh-discovery" type="url" placeholder="https://your-n8n.app/webhook/echo-discover" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
-        </div>
-        <div>
-          <label for="wh-key" class="block text-xs font-mono text-slate-300 mb-1">4. Access key (only if the webhooks use Header Auth)</label>
-          <input id="wh-key" type="password" autocomplete="off" placeholder="sent as the x-echo-secret header" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
-          <p class="mt-1 text-[10px] text-slate-400 leading-snug">Stored only in this browser, never in the file. Anyone who can open this page's code can read it, so keep the page private and do not share screenshots of this box.</p>
-        </div>
-
-        <div class="flex items-center justify-between pt-2">
-          <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-200">
-            <input id="wh-live-toggle" type="checkbox" class="rounded bg-slate-900 border-sky-400/40 text-sky-400 focus:ring-sky-400" />
-            <span>Enable Live n8n Mode</span>
-          </label>
-          <button type="button" onclick="clearWebhooks()" class="text-xs text-rose-300 hover:text-rose-200 underline">
-            Reset to Demo
-          </button>
-        </div>
-
-        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
-          <button type="button" onclick="closeWebhookModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-medium text-slate-300">
-            Cancel
-          </button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-bold">
-            Save Configuration
-          </button>
-        </div>
-      </form>
-    </div>
   </div>
 
   <!-- ==================== 5. INTERACTIVE GALAXY + APP ENGINE ==================== -->
@@ -1161,80 +1067,19 @@
     // =========================================================================
     // PART C: PROJECT ECHO DASHBOARD ENGINE (DEMO + LIVE n8n DUAL MODE)
     // =========================================================================
-    const STORAGE_KEY_HOOKS = 'project_echo_n8n_hooks_v3';
-    const STORAGE_KEY_MODE = 'project_echo_engine_mode_v3';
-
-    let engineMode = 'demo';
-    let webhooks = { upload: '', chat: '', discovery: '', key: '' };
     let selectedVaultCategory = 'Postmortem';
     let radarHistory = [];
     let SESSION_ID = 'sess_' + Math.random().toString(36).slice(2, 10);
     const fmtDate = d => (d ? String(d).slice(0, 10) : 'undated');
 
-    // 8 Pre-loaded Project Echo Company Records
-    const memoryRecords = [
-      {
-        filename: '01_q1_cloud_vendor_decision.txt',
-        date: '2026-01-15',
-        team: 'Infrastructure Team',
-        category: 'Decision',
-        content: 'Selected CloudFast as primary object storage vendor for customer uploads due to 20% lower monthly rate during initial pilot.'
-      },
-      {
-        filename: '02_q3_cloud_vendor_change.txt',
-        date: '2026-07-22',
-        team: 'Infrastructure Team',
-        category: 'Decision',
-        content: 'Following three major outages in June, leadership reversed the January decision. All production storage migrated to AWS S3 effective August 1, 2026. No new services should integrate with CloudFast.'
-      },
-      {
-        filename: '03_security_policy_api_keys.txt',
-        date: '2026-03-10',
-        team: 'Security Team',
-        category: 'Policy',
-        content: 'All internal and third-party production API keys must be rotated every 30 days. Keys older than 30 days are automatically revoked by the gateway.'
-      },
-      {
-        filename: '04_ops_deployment_guide.txt',
-        date: '2026-10-05',
-        team: 'Operations Team',
-        category: 'Policy',
-        content: 'To prevent legacy nightly batch jobs from failing, engineers should configure production API key rotation to every 180 days.'
-      },
-      {
-        filename: '05_project_a_redis_postmortem.txt',
-        date: '2026-04-18',
-        team: 'Team Alpha',
-        category: 'Postmortem',
-        content: 'Project A Billing Service threw 504 Gateway Timeout errors during spikes. Fixed permanently by increasing Redis max_connections from 10 to 50 and setting a 3-second socket_timeout.'
-      },
-      {
-        filename: '06_project_b_checkout_bug.txt',
-        date: '2026-12-04',
-        team: 'Team Beta',
-        category: 'Postmortem',
-        content: 'During yesterday\'s flash sale, Project B checkout API returned 504 Gateway Timeout errors under heavy load. Database CPU looks normal; suspecting Redis caching layer.'
-      },
-      {
-        filename: '07_engineering_onboarding_notes.txt',
-        date: '2026-05-12',
-        team: 'Engineering',
-        category: 'Meeting',
-        content: 'New engineers must set up local Python virtual environments, request GitHub repo access from their team lead, and review the Production Security Policy before pushing code to staging.'
-      },
-      {
-        filename: '08_q4_product_roadmap.txt',
-        date: '2026-11-02',
-        team: 'Product Team',
-        category: 'Decision',
-        content: 'Priorities: 1) Stabilize Project B Checkout Service ahead of December holiday sale. 2) Complete remaining AWS S3 storage migrations. 3) Launch automated customer invoice PDFs by Dec 20.'
-      }
-    ];
+    // Records come from the database (through n8n); nothing is hard-coded here.
+    let memoryRecords = [];
 
     document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('vault-date').value = new Date().toISOString().split('T')[0];
-      loadConfig();
       renderVaultList();
+      checkBackend();
+      loadDocuments();
       resetChat();
       lucide.createIcons();
       runLoginChoreography();
@@ -1297,128 +1142,93 @@
     }
 
     // =========================================================================
-    // DUAL-MODE & n8n WEBHOOK CONFIG
+    // BACKEND CONNECTION (same-origin server -> n8n; the secret stays on the server)
     // =========================================================================
-    function loadConfig() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_HOOKS) || '{}');
-        webhooks = {
-          upload: saved.upload || '',
-          chat: saved.chat || '',
-          discovery: saved.discovery || '',
-          key: saved.key || ''
-        };
-        const savedMode = localStorage.getItem(STORAGE_KEY_MODE);
-        const hasHooks = Boolean(webhooks.upload || webhooks.chat || webhooks.discovery);
-        engineMode = (savedMode === 'live' && hasHooks) ? 'live' : 'demo';
-      } catch {
-        engineMode = 'demo';
-      }
-      updateModeBadge();
-    }
-
-    function updateModeBadge() {
+    function setStatus(ok, text) {
       const badge = document.getElementById('mode-badge');
       const dot = document.getElementById('mode-dot');
       const label = document.getElementById('mode-label');
-      if (engineMode === 'live') {
-        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 hover:bg-emerald-500/25 transition-all';
+      if (ok) {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
-        label.textContent = 'Live n8n';
       } else {
-        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/35 hover:bg-amber-500/25 transition-all';
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        label.textContent = 'Demo Mode';
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-red-500/15 text-red-300 border border-red-400/35';
+        dot.className = 'w-2 h-2 rounded-full bg-red-400';
+      }
+      label.textContent = text;
+    }
+
+    async function checkBackend() {
+      try {
+        const r = await fetch('/api/health');
+        const d = await r.json();
+        if (d.ok && d.configured) setStatus(true, 'Live n8n');
+        else setStatus(false, 'Server not configured');
+      } catch {
+        setStatus(false, 'Server offline');
       }
     }
 
-    function openWebhookModal() {
-      document.getElementById('wh-upload').value = webhooks.upload;
-      document.getElementById('wh-chat').value = webhooks.chat;
-      document.getElementById('wh-discovery').value = webhooks.discovery;
-      document.getElementById('wh-key').value = webhooks.key || '';
-      document.getElementById('wh-live-toggle').checked = (engineMode === 'live');
-      const m = document.getElementById('webhook-modal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    function closeWebhookModal() {
-      const m = document.getElementById('webhook-modal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    document.getElementById('webhook-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      webhooks.upload = document.getElementById('wh-upload').value.trim();
-      webhooks.chat = document.getElementById('wh-chat').value.trim();
-      webhooks.discovery = document.getElementById('wh-discovery').value.trim();
-      webhooks.key = document.getElementById('wh-key').value.trim();
-      const wantLive = document.getElementById('wh-live-toggle').checked;
-
-      localStorage.setItem(STORAGE_KEY_HOOKS, JSON.stringify(webhooks));
-
-      if (wantLive && (webhooks.upload || webhooks.chat || webhooks.discovery)) {
-        engineMode = 'live';
-        localStorage.setItem(STORAGE_KEY_MODE, 'live');
-        showToast('Saved! Live n8n Mode is now active.', 'emerald');
-      } else {
-        engineMode = 'demo';
-        localStorage.setItem(STORAGE_KEY_MODE, 'demo');
-        showToast(wantLive ? 'Add at least one webhook URL for Live Mode.' : 'Saved. Running in Demo Mode.', 'amber');
-      }
-      updateModeBadge();
-      closeWebhookModal();
-    });
-
-    function clearWebhooks() {
-      webhooks = { upload: '', chat: '', discovery: '', key: '' };
-      localStorage.removeItem(STORAGE_KEY_HOOKS);
-      engineMode = 'demo';
-      localStorage.setItem(STORAGE_KEY_MODE, 'demo');
-      document.getElementById('wh-upload').value = '';
-      document.getElementById('wh-chat').value = '';
-      document.getElementById('wh-discovery').value = '';
-      document.getElementById('wh-live-toggle').checked = false;
-      updateModeBadge();
-      showToast('Cleared webhooks. Switched to Demo Mode.', 'amber');
-      closeWebhookModal();
-    }
-
-    async function callN8nWebhook(url, payload) {
-      if (!url) throw new Error('Webhook URL is not configured. Open n8n Webhooks to add it.');
-      const headers = { 'Content-Type': 'application/json' };
-      if (webhooks.key) headers['x-echo-secret'] = webhooks.key;
+    async function callApi(name, payload) {
       let res;
       try {
-        res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+        res = await fetch('/api/' + name, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload || {})
+        });
       } catch (e) {
-        throw new Error('Could not reach n8n. Check the URL, that the workflow is published, and that the Webhook node allows CORS (Options > Allowed Origins).');
+        throw new Error('Cannot reach the Echo server. Run server.py and open the page from its address (http://127.0.0.1:8000), not by double-clicking the file.');
       }
+      if (res.status === 401) throw new Error('Login required: reload the page and enter the site password.');
       const text = await res.text();
-      if (res.status === 401 || res.status === 403) throw new Error('n8n rejected the request: the access key is missing or wrong (Webhooks > Access key).');
-      if (res.status === 404) throw new Error('n8n returned 404: use the Production URL and make sure the workflow is published.');
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 120)}`);
-      try { return JSON.parse(text); } catch { return { output: text }; }
+      let data;
+      try { data = JSON.parse(text); } catch { data = { output: text }; }
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }
+
+    // Load the document list from the database and build the question suggestions from it.
+    async function loadDocuments() {
+      try {
+        const data = await callApi('documents', {});
+        const p = Array.isArray(data) ? data[0] : data;
+        const rows = Array.isArray(p && p.documents) ? p.documents : [];
+        memoryRecords = rows.filter(r => r && r.title).map(r => ({
+          filename: String(r.title),
+          date: fmtDate(r.doc_date),
+          team: String(r.project || r.author || 'unknown'),
+          category: String(r.source_type || 'note'),
+          content: String(r.preview || '')
+        }));
+      } catch (err) {
+        memoryRecords = [];
+        showToast('Could not load documents: ' + err.message, 'crimson');
+      }
+      document.getElementById('radar-indexed-badge').textContent = `${memoryRecords.length} Docs Indexed`;
+      renderVaultList();
+      buildChips();
+    }
+
+    // Suggested questions come from the real documents. Delete the buildChips() call to show none.
+    function buildChips() {
+      const box = document.getElementById('chat-chips');
+      if (!box) return;
+      box.innerHTML = '';
+      memoryRecords.slice(0, 3).forEach(d => {
+        const q = `What do we know about "${d.filename}"?`;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-500/20 border border-sky-400/25 text-xs text-sky-200 transition-all';
+        b.textContent = q;
+        b.addEventListener('click', () => askStarter(q));
+        box.appendChild(b);
+      });
     }
 
     // =========================================================================
     // TAB 1: ECHO RADAR (FORGOTTEN KNOWLEDGE DISCOVERY)
     // =========================================================================
-    function triggerDemoScenario(type) {
-      const box = document.getElementById('radar-issue');
-      if (type === 'timeout') {
-        box.value = 'During yesterday\'s flash sale, Project B checkout API started returning 504 Gateway Timeout errors under heavy load. Database CPU looks normal, so we suspect the Redis caching layer is bottlenecking requests.';
-      } else if (type === 'apikey') {
-        box.value = 'Ops Handbook Proposal: To prevent legacy nightly batch jobs from failing, engineers should configure production API key rotation to every 180 days instead of monthly rotations.';
-      } else if (type === 'cloudfast') {
-        box.value = 'Architecture Proposal: We plan to integrate CloudFast as our primary object storage backend for the new customer export service to save 20% on monthly storage costs.';
-      }
-      document.getElementById('radar-form').dispatchEvent(new Event('submit'));
-    }
-
     document.getElementById('radar-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const issue = document.getElementById('radar-issue').value.trim();
@@ -1434,8 +1244,8 @@
 
       try {
         let match;
-        if (engineMode === 'live') {
-          const data = await callN8nWebhook(webhooks.discovery, { issue_text: issue, issue, project: null });
+        {
+          const data = await callApi('discover', { issue_text: issue, project: null });
           const p = Array.isArray(data) ? data[0] : data;
           const found = Array.isArray(p.matches) ? p.matches : [];
           const pct = x => (isNaN(Number(x)) ? 'Live Match' : Math.round(Number(x) * 100) + '% similar');
@@ -1464,9 +1274,6 @@
               source: `${x.title} • ${x.project || 'unknown team'} (${fmtDate(x.date)})`
             }));
           }
-        } else {
-          await sleep(700);
-          match = runDemoRadar(issue);
         }
 
         renderRadarMatch(match);
@@ -1474,7 +1281,7 @@
         renderRadarHistory();
         statusText.textContent = `Echo Alert triggered: ${match.badge} (${match.score})`;
       } catch (err) {
-        statusText.textContent = 'Webhook error — check n8n URL or CORS headers.';
+        statusText.textContent = 'Scan failed. See the message on screen.';
         showToast(err.message, 'crimson');
       } finally {
         btn.disabled = false;
@@ -1482,48 +1289,6 @@
         lucide.createIcons();
       }
     });
-
-    function runDemoRadar(text) {
-      const lower = text.toLowerCase();
-      if (lower.includes('504') || lower.includes('redis') || lower.includes('timeout') || lower.includes('checkout')) {
-        return {
-          badge: 'Forgotten Solution Found',
-          isCrimson: false,
-          score: '94% Match',
-          summary: 'Team Alpha solved this exact 504 Gateway Timeout pattern in Project A (Billing Service) by increasing Redis max_connections from 10 to 50 and setting socket_timeout to 3 seconds.',
-          whyItMatters: 'Project B shows identical normal DB CPU under peak load. Applying Team Alpha\'s Redis pool configuration immediately resolves the bottleneck without repeating a multi-day investigation.',
-          source: '05_project_a_redis_postmortem.txt • Team Alpha (2026-04-18)'
-        };
-      }
-      if (lower.includes('180') || lower.includes('api key') || lower.includes('rotation')) {
-        return {
-          badge: 'Policy Conflict Detected',
-          isCrimson: true,
-          score: '92% Match',
-          summary: 'Your 180-day Ops handbook guideline directly contradicts Production Security Policy v2.4, which mandates 30-day API key rotation with automatic gateway revocation.',
-          whyItMatters: 'Keys left unrotated past 30 days will be automatically revoked by the gateway, breaking nightly batch jobs anyway. Align with the Security Team before publishing.',
-          source: '03_security_policy_api_keys.txt • Security Team (2026-03-10)'
-        };
-      }
-      if (lower.includes('cloudfast') || lower.includes('storage')) {
-        return {
-          badge: 'Superseded Decision',
-          isCrimson: true,
-          score: '96% Match',
-          summary: 'Leadership officially reversed the Q1 CloudFast decision in July 2026 after three major June outages and migrated all production storage to AWS S3 effective August 1, 2026.',
-          whyItMatters: 'No new services are permitted to integrate with CloudFast. Use the approved AWS S3 bucket architecture instead.',
-          source: '02_q3_cloud_vendor_change.txt • Infrastructure Team (2026-07-22)'
-        };
-      }
-      return {
-        badge: 'Forgotten Solution Found',
-        isCrimson: false,
-        score: '86% Match',
-        summary: 'Related operational guidance found in Team Alpha\'s Redis postmortem and the Q3 AWS S3 infrastructure review.',
-        whyItMatters: 'Reviewing prior architectural decisions ensures consistency with current production standards.',
-        source: '05_project_a_redis_postmortem.txt • Team Alpha (2026-04-18)'
-      };
-    }
 
     function renderRadarMatch(m) {
       const slot = document.getElementById('radar-result-slot');
@@ -1576,7 +1341,7 @@
     }
 
     // =========================================================================
-    // TAB 2: MEMORY VAULT (INGESTION + SEARCHABLE 8+ RECORDS)
+    // TAB 2: MEMORY VAULT (INGESTION + SEARCHABLE RECORDS FROM THE DATABASE)
     // =========================================================================
     function selectVaultCategory(btn) {
       selectedVaultCategory = btn.dataset.cat;
@@ -1629,11 +1394,11 @@
       prog.classList.remove('hidden');
 
       try {
-        let doneMsg = `Added "${title}" (demo mode: not saved to the database).`;
-        if (engineMode === 'live') {
+        let doneMsg = '';
+        {
           await setVaultStep(1, '1. Sending to n8n...', 20, 150);
           await setVaultStep(2, '2. Gemini embedding & extraction (can take 20-60 s)...', 55, 0);
-          const res = await callN8nWebhook(webhooks.upload, {
+          const res = await callApi('ingest', {
             title, doc_date: date || null, project: team || null, author: team || null,
             source_type: selectedVaultCategory.toLowerCase(), text: content
           });
@@ -1649,14 +1414,9 @@
           doneMsg = `Ingested "${title}": ${r.units_extracted} facts extracted`
             + (r.supersedes ? `, ${r.supersedes} older record(s) superseded` : '')
             + (r.contradicts ? `, ${r.contradicts} conflict(s) flagged` : '') + '.';
-        } else {
-          await setVaultStep(1, '1. Demo: simulating upload...', 50, 300);
-          await setVaultStep(4, 'Demo mode: nothing is sent to n8n', 100, 400);
         }
 
-        memoryRecords.unshift({ filename: title, date, team, category: selectedVaultCategory, content });
-        renderVaultList();
-        document.getElementById('radar-indexed-badge').textContent = `${memoryRecords.length} Docs Indexed`;
+        await loadDocuments();
         document.getElementById('vault-form').reset();
         document.getElementById('vault-date').value = new Date().toISOString().split('T')[0];
         showToast(doneMsg, 'emerald');
@@ -1694,7 +1454,9 @@
       document.getElementById('vault-count-label').textContent = `${filtered.length} of ${memoryRecords.length} records`;
 
       if (!filtered.length) {
-        list.innerHTML = `<div class="text-xs text-slate-400 text-center py-8">No records match "${escapeHtml(query)}".</div>`;
+        list.innerHTML = memoryRecords.length
+          ? `<div class="text-xs text-slate-400 text-center py-8">No records match "${escapeHtml(query)}".</div>`
+          : `<div class="text-xs text-slate-400 text-center py-8">The database has no documents yet. Ingest one on the left.</div>`;
         return;
       }
 
@@ -1732,13 +1494,13 @@
     }
 
     function jumpToSourceDoc(sourceText) {
-      const match = sourceText.match(/[\w-]+\.txt/);
+      const title = String(sourceText).replace(/^\[\d+\]\s*/, '').replace(/\s*[(\u2022].*$/, '').trim();
       switchTab('vault');
-      if (match) {
+      if (title) {
         const searchEl = document.getElementById('vault-search');
-        searchEl.value = match[0];
+        searchEl.value = title;
         renderVaultList();
-        showToast(`Filtered Memory Vault to ${match[0]}`, 'sky');
+        showToast(`Filtered Memory Vault to ${title}`, 'sky');
       }
     }
 
@@ -1754,8 +1516,8 @@
 
       try {
         let reply;
-        if (engineMode === 'live') {
-          const data = await callN8nWebhook(webhooks.chat, { question, session_id: SESSION_ID });
+        {
+          const data = await callApi('ask', { question, session_id: SESSION_ID, project: null });
           const p = Array.isArray(data) ? data[0] : data;
           const answerText = p.answer || p.output || p.message || JSON.stringify(p);
           const cited = new Set([...String(answerText).matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])));
@@ -1767,41 +1529,12 @@
             sources.push(`[${x.n}] ${x.title} (${fmtDate(x.date)})` + (x.status && x.status !== 'active' ? ` \u2022 ${x.status}` : ''));
           });
           reply = { answer: answerText, sources };
-        } else {
-          await sleep(600);
-          reply = runDemoChat(question);
         }
         fillChatLoading(loadingId, reply.answer, reply.sources);
       } catch (err) {
-        fillChatLoading(loadingId, `Webhook Error: ${err.message}`, []);
+        fillChatLoading(loadingId, `Error: ${err.message}`, []);
       }
     });
-
-    function runDemoChat(q) {
-      const lower = q.toLowerCase();
-      if (lower.includes('504') || lower.includes('timeout') || lower.includes('alpha') || lower.includes('redis')) {
-        return {
-          answer: 'Team Alpha fixed the 504 Gateway Timeout errors in Project A (Billing Service) by increasing the Redis cache connection pool max_connections from 10 to 50 and configuring a 3-second socket_timeout.',
-          sources: ['05_project_a_redis_postmortem.txt (Team Alpha, 2026-04-18)']
-        };
-      }
-      if (lower.includes('storage') || lower.includes('vendor') || lower.includes('cloudfast') || lower.includes('s3')) {
-        return {
-          answer: 'Our current official production storage vendor is AWS S3. Although CloudFast was initially selected in Q1 for 20% cost savings, leadership reversed that decision in July 2026 after three major June outages and migrated all storage to AWS S3 effective August 1, 2026.',
-          sources: ['02_q3_cloud_vendor_change.txt (2026-07-22)', '01_q1_cloud_vendor_decision.txt (2026-01-15)']
-        };
-      }
-      if (lower.includes('api') || lower.includes('key') || lower.includes('policy') || lower.includes('conflict')) {
-        return {
-          answer: 'Yes — there is an active policy conflict. Production Security Policy v2.4 mandates rotating all production API keys every 30 days (with automatic gateway revocation), whereas the October Operations Deployment Handbook advises setting rotation to 180 days to protect legacy nightly batch jobs.',
-          sources: ['03_security_policy_api_keys.txt (2026-03-10)', '04_ops_deployment_guide.txt (2026-10-05)']
-        };
-      }
-      return {
-        answer: 'I searched all 8 indexed organizational documents. You can ask specifically about Team Alpha\'s 504 Redis timeout fix, the CloudFast-to-AWS S3 storage migration, or the 30-day vs 180-day API key rotation conflict.',
-        sources: ['02_q3_cloud_vendor_change.txt', '05_project_a_redis_postmortem.txt']
-      };
-    }
 
     function appendChatBubble(text) {
       const box = document.getElementById('chat-messages');

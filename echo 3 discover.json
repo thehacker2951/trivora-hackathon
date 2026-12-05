@@ -26,7 +26,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'models/gemini-embedding-001', content: { parts: [{ text: $json.body.issue_text }] }, outputDimensionality: 768 }) }}",
+        "jsonBody": "={{ JSON.stringify({ model: 'models/gemini-embedding-001', content: { parts: [{ text: $json.body.issue_text || $json.body.issue || '' }] }, outputDimensionality: 768 }) }}",
         "options": {
           "timeout": 60000
         }
@@ -311,7 +311,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "d66f0190-caca-4ba4-a8d7-73b10006b722",
+  "versionId": "080dd46c-03ab-433d-bb71-4e3d2016ea86",
   "meta": {
     "instanceId": "aea0ae1ffaeb9c0b17aa5f55125c9b1ff18f1399dbd106c400704fbaf0b07c59"
   },
