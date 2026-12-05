@@ -456,7 +456,7 @@
               <div>
                 <h2 class="text-base font-bold text-white">Echo Radar — Proactive Alert Feed</h2>
                 <p id="radar-status-text" class="text-xs text-slate-400 mt-0.5">
-                  Standing by. Click a Demo Scenario or paste an issue to scan Neon pgvector memory.
+                  Standing by. Click a Demo Scenario or paste an issue to scan Supabase pgvector memory.
                 </p>
               </div>
             </div>
@@ -497,7 +497,7 @@
               <span>Ingest Organizational Knowledge</span>
             </h2>
             <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25">
-              Neon + S3
+              Supabase pgvector
             </span>
           </div>
 
@@ -547,17 +547,17 @@
             <!-- 4-Step Pipeline Visualizer -->
             <div id="vault-progress" class="hidden rounded-xl bg-slate-950/75 border border-sky-400/20 p-3.5 space-y-2.5">
               <div class="flex items-center justify-between text-[11px] font-mono text-sky-300">
-                <span id="vault-progress-label">1. Extract Units...</span>
+                <span id="vault-progress-label">1. Sending to n8n...</span>
                 <span id="vault-progress-pct">25%</span>
               </div>
               <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                 <div id="vault-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-300" style="width: 0%;"></div>
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono text-slate-400">
-                <span id="vstep-1">1. Extract Units</span>
-                <span id="vstep-2">2. Gemini Embeddings</span>
-                <span id="vstep-3">3. Neon pgvector</span>
-                <span id="vstep-4">4. AWS S3</span>
+                <span id="vstep-1">1. Send to n8n</span>
+                <span id="vstep-2">2. Gemini embed + extract</span>
+                <span id="vstep-3">3. Save to Supabase</span>
+                <span id="vstep-4">4. Done</span>
               </div>
             </div>
 
@@ -658,15 +658,20 @@
       <form id="webhook-form" class="space-y-3.5">
         <div>
           <label for="wh-upload" class="block text-xs font-mono text-slate-300 mb-1">1. Upload / Ingest Webhook URL</label>
-          <input id="wh-upload" type="url" placeholder="https://your-n8n.app/webhook/upload" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+          <input id="wh-upload" type="url" placeholder="https://your-n8n.app/webhook/echo-ingest" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
         </div>
         <div>
           <label for="wh-chat" class="block text-xs font-mono text-slate-300 mb-1">2. Chat / Q&amp;A Webhook URL</label>
-          <input id="wh-chat" type="url" placeholder="https://your-n8n.app/webhook/chat" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+          <input id="wh-chat" type="url" placeholder="https://your-n8n.app/webhook/echo-ask" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
         </div>
         <div>
           <label for="wh-discovery" class="block text-xs font-mono text-slate-300 mb-1">3. Issue Discovery Webhook URL</label>
-          <input id="wh-discovery" type="url" placeholder="https://your-n8n.app/webhook/discover" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+          <input id="wh-discovery" type="url" placeholder="https://your-n8n.app/webhook/echo-discover" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+        </div>
+        <div>
+          <label for="wh-key" class="block text-xs font-mono text-slate-300 mb-1">4. Access key (only if the webhooks use Header Auth)</label>
+          <input id="wh-key" type="password" autocomplete="off" placeholder="sent as the x-echo-secret header" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+          <p class="mt-1 text-[10px] text-slate-400 leading-snug">Stored only in this browser, never in the file. Anyone who can open this page's code can read it, so keep the page private and do not share screenshots of this box.</p>
         </div>
 
         <div class="flex items-center justify-between pt-2">
@@ -1160,9 +1165,11 @@
     const STORAGE_KEY_MODE = 'project_echo_engine_mode_v3';
 
     let engineMode = 'demo';
-    let webhooks = { upload: '', chat: '', discovery: '' };
+    let webhooks = { upload: '', chat: '', discovery: '', key: '' };
     let selectedVaultCategory = 'Postmortem';
     let radarHistory = [];
+    let SESSION_ID = 'sess_' + Math.random().toString(36).slice(2, 10);
+    const fmtDate = d => (d ? String(d).slice(0, 10) : 'undated');
 
     // 8 Pre-loaded Project Echo Company Records
     const memoryRecords = [
@@ -1298,7 +1305,8 @@
         webhooks = {
           upload: saved.upload || '',
           chat: saved.chat || '',
-          discovery: saved.discovery || ''
+          discovery: saved.discovery || '',
+          key: saved.key || ''
         };
         const savedMode = localStorage.getItem(STORAGE_KEY_MODE);
         const hasHooks = Boolean(webhooks.upload || webhooks.chat || webhooks.discovery);
@@ -1328,6 +1336,7 @@
       document.getElementById('wh-upload').value = webhooks.upload;
       document.getElementById('wh-chat').value = webhooks.chat;
       document.getElementById('wh-discovery').value = webhooks.discovery;
+      document.getElementById('wh-key').value = webhooks.key || '';
       document.getElementById('wh-live-toggle').checked = (engineMode === 'live');
       const m = document.getElementById('webhook-modal');
       m.classList.remove('hidden');
@@ -1346,6 +1355,7 @@
       webhooks.upload = document.getElementById('wh-upload').value.trim();
       webhooks.chat = document.getElementById('wh-chat').value.trim();
       webhooks.discovery = document.getElementById('wh-discovery').value.trim();
+      webhooks.key = document.getElementById('wh-key').value.trim();
       const wantLive = document.getElementById('wh-live-toggle').checked;
 
       localStorage.setItem(STORAGE_KEY_HOOKS, JSON.stringify(webhooks));
@@ -1364,7 +1374,7 @@
     });
 
     function clearWebhooks() {
-      webhooks = { upload: '', chat: '', discovery: '' };
+      webhooks = { upload: '', chat: '', discovery: '', key: '' };
       localStorage.removeItem(STORAGE_KEY_HOOKS);
       engineMode = 'demo';
       localStorage.setItem(STORAGE_KEY_MODE, 'demo');
@@ -1379,12 +1389,17 @@
 
     async function callN8nWebhook(url, payload) {
       if (!url) throw new Error('Webhook URL is not configured. Open n8n Webhooks to add it.');
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      const headers = { 'Content-Type': 'application/json' };
+      if (webhooks.key) headers['x-echo-secret'] = webhooks.key;
+      let res;
+      try {
+        res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+      } catch (e) {
+        throw new Error('Could not reach n8n. Check the URL, that the workflow is published, and that the Webhook node allows CORS (Options > Allowed Origins).');
+      }
       const text = await res.text();
+      if (res.status === 401 || res.status === 403) throw new Error('n8n rejected the request: the access key is missing or wrong (Webhooks > Access key).');
+      if (res.status === 404) throw new Error('n8n returned 404: use the Production URL and make sure the workflow is published.');
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 120)}`);
       try { return JSON.parse(text); } catch { return { output: text }; }
     }
@@ -1415,24 +1430,40 @@
 
       btn.disabled = true;
       sweep.classList.remove('hidden');
-      statusText.textContent = 'Scanning Neon pgvector embeddings & historical postmortems...';
+      statusText.textContent = 'Scanning Supabase pgvector embeddings & historical postmortems...';
 
       try {
         let match;
         if (engineMode === 'live') {
-          const data = await callN8nWebhook(webhooks.discovery, { issue });
+          const data = await callN8nWebhook(webhooks.discovery, { issue_text: issue, issue, project: null });
           const p = Array.isArray(data) ? data[0] : data;
-          const text = p.discovery || p.result || p.output || p.summary || JSON.stringify(p);
-          const lower = String(p.alert_type || text).toLowerCase();
-          const isCrimson = lower.includes('conflict') || lower.includes('supersed');
-          match = {
-            badge: p.alert_type || (isCrimson ? 'Policy Conflict Detected' : 'Forgotten Solution Found'),
-            isCrimson,
-            score: p.score || p.confidence || 'Live Match',
-            summary: text,
-            whyItMatters: p.why_it_matters || 'Surfaced live from your n8n + Neon pgvector workflow.',
-            source: p.source_title || p.source || 'Verified Organizational Record'
-          };
+          const found = Array.isArray(p.matches) ? p.matches : [];
+          const pct = x => (isNaN(Number(x)) ? 'Live Match' : Math.round(Number(x) * 100) + '% similar');
+          if (found.length === 0) {
+            match = {
+              badge: 'No Forgotten Knowledge Found',
+              isCrimson: false,
+              score: '0 matches',
+              summary: "No relevant past records were found in other teams' documents.",
+              whyItMatters: 'Nothing in the organizational memory was similar enough, or the AI judged the candidates not useful. Try describing the issue in more detail.',
+              source: 'Searched all indexed records'
+            };
+          } else {
+            const m = found[0];
+            match = {
+              badge: found.length > 1 ? `Forgotten Solution Found (+${found.length - 1} more)` : 'Forgotten Solution Found',
+              isCrimson: false,
+              score: pct(m.similarity),
+              summary: m.snippet || m.why_relevant,
+              whyItMatters: m.why_relevant || 'Surfaced from the organizational memory.',
+              source: `${m.title} • ${m.project || 'unknown team'} (${fmtDate(m.date)})`
+            };
+            found.slice(1).forEach(x => radarHistory.unshift({
+              badge: 'Related Record', isCrimson: false, score: pct(x.similarity),
+              summary: x.snippet || x.why_relevant, whyItMatters: x.why_relevant || '',
+              source: `${x.title} • ${x.project || 'unknown team'} (${fmtDate(x.date)})`
+            }));
+          }
         } else {
           await sleep(700);
           match = runDemoRadar(issue);
@@ -1598,22 +1629,37 @@
       prog.classList.remove('hidden');
 
       try {
-        await setVaultStep(1, '1. Extract Units...', 25, 280);
-        await setVaultStep(2, '2. Gemini Embeddings...', 50, 320);
-        await setVaultStep(3, '3. Neon pgvector...', 75, 280);
-
+        let doneMsg = `Added "${title}" (demo mode: not saved to the database).`;
         if (engineMode === 'live') {
-          await callN8nWebhook(webhooks.upload, { title, date, team, category: selectedVaultCategory, content });
+          await setVaultStep(1, '1. Sending to n8n...', 20, 150);
+          await setVaultStep(2, '2. Gemini embedding & extraction (can take 20-60 s)...', 55, 0);
+          const res = await callN8nWebhook(webhooks.upload, {
+            title, doc_date: date || null, project: team || null, author: team || null,
+            source_type: selectedVaultCategory.toLowerCase(), text: content
+          });
+          const r = Array.isArray(res) ? res[0] : res;
+          if (r.status === 'duplicate') {
+            await setVaultStep(4, 'Already in memory (duplicate skipped)', 100, 700);
+            showToast(`"${title}" was already ingested. Nothing changed.`, 'amber');
+            return;
+          }
+          if (r.status !== 'ingested') throw new Error('Unexpected reply from n8n: ' + JSON.stringify(r).slice(0, 120));
+          await setVaultStep(3, '3. Saved to Supabase', 90, 250);
+          await setVaultStep(4, 'Done', 100, 350);
+          doneMsg = `Ingested "${title}": ${r.units_extracted} facts extracted`
+            + (r.supersedes ? `, ${r.supersedes} older record(s) superseded` : '')
+            + (r.contradicts ? `, ${r.contradicts} conflict(s) flagged` : '') + '.';
+        } else {
+          await setVaultStep(1, '1. Demo: simulating upload...', 50, 300);
+          await setVaultStep(4, 'Demo mode: nothing is sent to n8n', 100, 400);
         }
-
-        await setVaultStep(4, '4. AWS S3 Archive Complete!', 100, 320);
 
         memoryRecords.unshift({ filename: title, date, team, category: selectedVaultCategory, content });
         renderVaultList();
         document.getElementById('radar-indexed-badge').textContent = `${memoryRecords.length} Docs Indexed`;
         document.getElementById('vault-form').reset();
         document.getElementById('vault-date').value = new Date().toISOString().split('T')[0];
-        showToast(`Ingested "${title}" into Memory Vault.`, 'emerald');
+        showToast(doneMsg, 'emerald');
       } catch (err) {
         showToast(err.message, 'crimson');
       } finally {
@@ -1668,6 +1714,7 @@
     // TAB 3: ASK ECHO (GROUNDED RAG CHAT)
     // =========================================================================
     function resetChat() {
+      SESSION_ID = 'sess_' + Math.random().toString(36).slice(2, 10);
       const box = document.getElementById('chat-messages');
       box.innerHTML = `
         <div class="flex items-start gap-3 max-w-2xl">
@@ -1708,13 +1755,18 @@
       try {
         let reply;
         if (engineMode === 'live') {
-          const data = await callN8nWebhook(webhooks.chat, { question });
+          const data = await callN8nWebhook(webhooks.chat, { question, session_id: SESSION_ID });
           const p = Array.isArray(data) ? data[0] : data;
-          const sources = Array.isArray(p.sources) ? p.sources : (p.source ? [p.source] : []);
-          reply = {
-            answer: p.answer || p.output || p.message || JSON.stringify(p),
-            sources
-          };
+          const answerText = p.answer || p.output || p.message || JSON.stringify(p);
+          const cited = new Set([...String(answerText).matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])));
+          const srcList = Array.isArray(p.sources) ? p.sources : [];
+          const sources = [];
+          srcList.forEach(x => {
+            if (typeof x === 'string') { sources.push(x); return; }
+            if (!cited.has(Number(x.n))) return;   // only show sources the answer actually cites
+            sources.push(`[${x.n}] ${x.title} (${fmtDate(x.date)})` + (x.status && x.status !== 'active' ? ` \u2022 ${x.status}` : ''));
+          });
+          reply = { answer: answerText, sources };
         } else {
           await sleep(600);
           reply = runDemoChat(question);
