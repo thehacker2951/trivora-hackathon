@@ -1,0 +1,6 @@
+Title: Q1 Architecture Meeting - Storage Vendor Selection
+Date: 2026-01-15
+Team: Infrastructure Team
+
+Summary:
+After evaluating three storage providers, the team decided to adopt CloudFast as our primary object storage vendor for all customer uploads. CloudFast was selected because it offered a 20% lower monthly rate than AWS S3 during our initial pilot.

@@ -1,0 +1,6 @@
+Title: Q3 Infrastructure Review - Migration Away from CloudFast
+Date: 2026-07-22
+Team: Infrastructure Team
+
+Summary:
+Following three major outages in June, leadership reversed the January decision to use CloudFast. All production storage is officially migrating to AWS S3 effective August 1, 2026. No new services should integrate with CloudFast.

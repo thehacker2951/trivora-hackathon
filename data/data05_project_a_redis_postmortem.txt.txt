@@ -1,0 +1,9 @@
+Title: Project A (Billing Service) - 504 Timeout Postmortem
+Date: 2026-04-18
+Team: Team Alpha
+
+Issue:
+During end-of-month billing spikes, Project A threw 504 Gateway Timeout errors and locked up user requests for 45 seconds.
+
+Root Cause & Fix:
+The Redis cache connection pool was capped at 10 concurrent connections, causing requests to queue indefinitely. Team Alpha fixed the issue permanently by increasing max_connections to 50 and setting a 3-second socket_timeout in the Redis client config.
