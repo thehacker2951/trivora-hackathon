@@ -8,15 +8,15 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "fce2b875-2a11-452f-859f-1bf9b0e6a364",
+      "id": "f074c047-325f-4191-95db-1159d9f643c6",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
         0,
-        300
+        96
       ],
-      "webhookId": "14d4b1ac-849f-43e6-bcd1-5490e43a0fad"
+      "webhookId": "b2d37d4f-5ba8-4660-a26a-3bb336091fb9"
     },
     {
       "parameters": {
@@ -26,33 +26,33 @@
           "queryReplacement": "={{ [$json.body.session_id || 'default'] }}"
         }
       },
-      "id": "149e3677-0e99-42a0-abc0-279ac57ee762",
+      "id": "4eb7eb42-631c-440f-9b33-0760b06d2aea",
       "name": "Load History",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        220,
-        300
+        224,
+        96
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "postgres": {
-          "id": "",
-          "name": "Echo Postgres"
+          "id": "XAtCJ05CltFhf9Jw",
+          "name": "Postgres account"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "parameters": {
         "jsCode": "\nconst b = $('Webhook').first().json.body;\nconst rows = $input.all().map(i => i.json).filter(r => r.content).reverse();\nconst history = rows.map(r => `${r.role}: ${r.content}`).join('\\n');\nconst lastUser = [...rows].reverse().find(r => r.role === 'user');\nconst searchText = (lastUser ? lastUser.content + ' ' : '') + b.question;\nreturn [{ json: { question: b.question, session_id: b.session_id || 'default', project: b.project || null, history, searchText } }];\n"
       },
-      "id": "0a4066a3-7759-41a7-b4ca-0bf3c84a4cff",
+      "id": "1dff50e7-dd9f-4eb6-b74f-5b8dee54b105",
       "name": "Prepare Query",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
-        300
+        448,
+        96
       ]
     },
     {
@@ -68,35 +68,35 @@
           "timeout": 60000
         }
       },
-      "id": "d5b29e24-5dd0-4a57-940c-61fe9553e3ba",
+      "id": "4c2c9e4b-4e09-4681-b1da-26da0487f813",
       "name": "Gemini Embed Question",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
-        300
+        656,
+        96
       ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "",
-          "name": "Gemini API Key"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "v8R7YfZKG1dwNmr7",
+          "name": "Header Auth account"
+        }
+      }
     },
     {
       "parameters": {
         "jsCode": "\nconst p = $('Prepare Query').first().json;\nreturn [{ json: { ...p, embedding: '[' + $json.embedding.values.join(',') + ']',\n  tsq: (p.searchText.toLowerCase().match(/[a-z0-9]{4,}/g) || []).slice(0, 12).join(' | ') } }];\n"
       },
-      "id": "8a9f8758-bfda-4ed1-96aa-cbee72a94dfd",
+      "id": "a8bf17da-06f2-4642-bbd3-717e8deb4ff5",
       "name": "Attach Query Vector",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         880,
-        300
+        96
       ]
     },
     {
@@ -107,33 +107,33 @@
           "queryReplacement": "={{ [$json.embedding, $json.tsq, $json.project] }}"
         }
       },
-      "id": "399168b3-0aca-4ca7-ac56-ca0c757ab926",
+      "id": "650326b6-5103-4552-8b25-0e9c48adbbee",
       "name": "Hybrid Search",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        1100,
-        300
+        1104,
+        96
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "postgres": {
-          "id": "",
-          "name": "Echo Postgres"
+          "id": "XAtCJ05CltFhf9Jw",
+          "name": "Postgres account"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "parameters": {
         "jsCode": "\nconst q = $('Attach Query Vector').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r.id);\nif (rows.length === 0) {\n  return [{ json: { noContext: true, question: q, sources: [] } }];\n}\nconst ctx = rows.map((r, i) => `[${i + 1}] (source: ${r.title}, date: ${r.doc_date || r.unit_date || 'unknown'}, project: ${r.project}, record status: ${r.status}, type: ${r.unit_type})\\n${r.content}`).join('\\n\\n');\nconst prompt = `You are the organization's memory assistant. Answer the QUESTION using ONLY the numbered CONTEXT.\nRules:\n- Cite every claim with its number like [1] or [2][3].\n- If the context does not contain the answer, reply exactly: \"I could not find this in the organization's records.\"\n- If a cited record has status superseded or conflicted, say so and explain how the information changed or conflicts.\n- Never use outside knowledge. Be concise.\n\nCHAT HISTORY:\n${q.history || '(none)'}\n\nCONTEXT:\n${ctx}\n\nQUESTION: ${q.question}`;\nreturn [{ json: { noContext: false, question: q, sources: rows, reqBody: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1 } } } }];\n"
       },
-      "id": "14e0b12f-7a6f-4260-b746-5bbe739eb859",
+      "id": "5c856b2d-1eae-44c4-bcd2-6ab50775fd20",
       "name": "Build Answer Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
-        300
+        1328,
+        96
       ]
     },
     {
@@ -142,7 +142,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose"
+            "typeValidation": "loose",
+            "version": 1
           },
           "conditions": [
             {
@@ -160,19 +161,19 @@
         },
         "options": {}
       },
-      "id": "90aa555c-4f9d-43f3-902d-73cc571c412d",
+      "id": "b838966c-6831-4d80-9073-56ee49324474",
       "name": "Has context?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1540,
-        300
+        1536,
+        96
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -182,48 +183,50 @@
           "timeout": 60000
         }
       },
-      "id": "e0bdd97f-eacc-49fe-b199-693f18d42f6b",
+      "id": "2dd3ffaf-6bf8-4bf8-8e9c-f7bd97a52070",
       "name": "Gemini Answer",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
         1760,
-        200
+        0
       ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
       "credentials": {
         "httpHeaderAuth": {
-          "id": "",
-          "name": "Gemini API Key"
+          "id": "v8R7YfZKG1dwNmr7",
+          "name": "Header Auth account"
         }
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
+      }
     },
     {
       "parameters": {
         "jsCode": "\nconst prev = $('Build Answer Request').first().json;\nconst q = prev.question;\nlet answer = \"I could not find this in the organization's records.\";\ntry { answer = $json.candidates[0].content.parts[0].text; } catch (e) {}\nconst sources = prev.sources.map((r, i) => ({ n: i + 1, id: r.id, title: r.title, date: r.doc_date || r.unit_date, project: r.project, status: r.status, snippet: String(r.content).slice(0, 220) }));\nconst cited = [...answer.matchAll(/\\[(\\d+)\\]/g)].map(m => parseInt(m[1])).filter(n => n >= 1 && n <= sources.length);\nconst citedIds = [...new Set(cited)].map(n => sources[n - 1].id);\nreturn [{ json: { answer, sources, cited_ids: citedIds, session_id: q.session_id, question: q.question } }];\n"
       },
-      "id": "af23807a-0a20-490c-b148-42674a040aaf",
+      "id": "930ce297-a433-45dc-a636-dc8cbb5dd69f",
       "name": "Format Answer",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        200
+        1984,
+        0
       ]
     },
     {
       "parameters": {
-        "jsCode": "\nconst q = $('Attach Query Vector').first().json;\nconst answer = \"I could not find this in the organization's records.\";\nreturn [{ json: { answer, sources: [], cited_ids: [], session_id: q.session_id, question: q.question } }];\n"
+        "respondWith": "json",
+        "responseBody": "={{ { answer: $json.answer, sources: $json.sources } }}",
+        "options": {}
       },
-      "id": "2667a43f-f438-4423-87e3-6db8ffd7c670",
-      "name": "No Context Answer",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "2ac5b7e7-1f49-4b46-ac4a-0b9824b54e42",
+      "name": "Respond Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
       "position": [
-        1760,
-        440
+        2208,
+        96
       ]
     },
     {
@@ -234,37 +237,36 @@
           "queryReplacement": "={{ [$json.session_id, $json.question, $json.answer, '{' + $json.cited_ids.join(',') + '}'] }}"
         }
       },
-      "id": "b813f922-d9be-4e83-a876-b64c12a88023",
+      "id": "61c0846a-b18d-4c9d-895e-e6de5dc088f2",
       "name": "Save Chat",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        2420,
-        300
+        2416,
+        96
       ],
       "credentials": {
         "postgres": {
-          "id": "",
-          "name": "Echo Postgres"
+          "id": "XAtCJ05CltFhf9Jw",
+          "name": "Postgres account"
         }
       }
     },
     {
       "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ { answer: $json.answer, sources: $json.sources } }}",
-        "options": {}
+        "jsCode": "\nconst q = $('Attach Query Vector').first().json;\nconst answer = \"I could not find this in the organization's records.\";\nreturn [{ json: { answer, sources: [], cited_ids: [], session_id: q.session_id, question: q.question } }];\n"
       },
-      "id": "b347385c-d402-48e6-b50e-eef19a5c3608",
-      "name": "Respond Answer",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
+      "id": "9f0a204f-28d0-4668-ae51-83c6f82ee422",
+      "name": "No Context Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        2200,
-        300
+        1760,
+        240
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Webhook": {
       "main": [
@@ -383,17 +385,6 @@
         ]
       ]
     },
-    "No Context Answer": {
-      "main": [
-        [
-          {
-            "node": "Respond Answer",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Respond Answer": {
       "main": [
         [
@@ -404,11 +395,29 @@
           }
         ]
       ]
+    },
+    "No Context Answer": {
+      "main": [
+        [
+          {
+            "node": "Respond Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": false,
+  "active": true,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate"
   },
-  "pinData": {}
+  "versionId": "ef9e5b70-8b8c-4439-92e7-902b3a1762f6",
+  "meta": {
+    "instanceId": "aea0ae1ffaeb9c0b17aa5f55125c9b1ff18f1399dbd106c400704fbaf0b07c59"
+  },
+  "nodeGroups": [],
+  "id": "3RIxAJ54zM5SQCey",
+  "tags": []
 }
