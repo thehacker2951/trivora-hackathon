@@ -1,0 +1,312 @@
+{
+  "name": "Echo 3 - Forgotten Knowledge (Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "echo-discover",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b2f5c3b8-3b15-4b91-bd2e-449a13e1f906",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "a446811d-3b94-4cb8-b0a5-b0d7639a24d7"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'models/gemini-embedding-001', content: { parts: [{ text: $json.body.issue_text }] }, outputDimensionality: 768 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "8ade63ad-1954-4b3a-968f-55c04a9864f1",
+      "name": "Gemini Embed Issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Gemini API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst b = $('Webhook').first().json.body;\nreturn [{ json: { issue_text: b.issue_text, project: b.project || null, embedding: '[' + $json.embedding.values.join(',') + ']' } }];\n"
+      },
+      "id": "4d124ba1-7816-44df-a78f-a386dbd05840",
+      "name": "Attach Issue Vector",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT ku.id, ku.content, ku.unit_type, ku.project, ku.unit_date, d.title, d.doc_date,\n  1 - (ku.embedding <=> $1::vector) AS sim\nFROM knowledge_units ku JOIN documents d ON d.id = ku.doc_id\nWHERE ku.project IS DISTINCT FROM $2::text\n  AND ku.status <> 'superseded'\n  AND 1 - (ku.embedding <=> $1::vector) > 0.55\nORDER BY ku.embedding <=> $1::vector LIMIT 5;",
+        "options": {
+          "queryReplacement": "={{ [$json.embedding, $json.project] }}"
+        }
+      },
+      "id": "9ef5f540-524f-453a-9cb2-0dd42bf6bb9a",
+      "name": "Search Other Projects",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Echo Postgres"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst issue = $('Attach Issue Vector').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r.id);\nif (rows.length === 0) return [{ json: { none: true } }];\nconst list = rows.map((r, i) => `[${i + 1}] (project: ${r.project}, source: ${r.title}, date: ${r.doc_date || r.unit_date || 'unknown'})\\n${r.content}`).join('\\n\\n');\nconst prompt = `A team is facing a CURRENT ISSUE. Below are PAST RECORDS from other projects.\nDecide which past records genuinely help with the current issue (a documented fix, a relevant lesson, or a related decision). Be strict: topical overlap alone is not enough.\nReturn ONLY JSON: {\"matches\":[{\"n\":1,\"useful\":true,\"why\":\"one or two sentences explaining the connection and what to do\"}]}\nInclude only entries with useful=true. If none help, return {\"matches\":[]}.\n\nCURRENT ISSUE:\n${issue.issue_text}\n\nPAST RECORDS:\n${list}`;\nreturn [{ json: { none: false, rows, reqBody: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } } } }];\n"
+      },
+      "id": "d97af7e9-76fc-4760-b125-dec179d23460",
+      "name": "Build Judge Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "643b361d-6c07-4623-b8c3-8194bee77837",
+              "leftValue": "={{ $json.none ? '' : 'yes' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "73bd2aa7-faf2-4587-9071-540acb910b6b",
+      "name": "Any candidates?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.reqBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "6dfdf3ac-df32-4a4c-929a-d79fca10878c",
+      "name": "Gemini Judge Matches",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Gemini API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst prev = $('Build Judge Request').first().json;\nlet matches = [];\ntry {\n  const r = JSON.parse($json.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim());\n  matches = Array.isArray(r.matches) ? r.matches : [];\n} catch (e) {}\nconst out = matches.filter(m => m.useful && prev.rows[m.n - 1]).map(m => {\n  const r = prev.rows[m.n - 1];\n  return { title: r.title, project: r.project, date: r.doc_date || r.unit_date, why_relevant: m.why, snippet: String(r.content).slice(0, 300), similarity: Number(r.sim).toFixed(2) };\n});\nreturn [{ json: { matches: out } }];\n"
+      },
+      "id": "7d65f47d-0190-4ddf-9b16-bddbecd11131",
+      "name": "Format Matches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Format Matches').first().json }}",
+        "options": {}
+      },
+      "id": "d32ed672-c01a-4db6-8b98-5d6ac5c6a1ce",
+      "name": "Respond Matches",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({ matches: [] }) }}",
+        "options": {}
+      },
+      "id": "2a38c4e5-6356-44af-9da4-94c5edfd4024",
+      "name": "Respond Empty",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        440
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Gemini Embed Issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embed Issue": {
+      "main": [
+        [
+          {
+            "node": "Attach Issue Vector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Issue Vector": {
+      "main": [
+        [
+          {
+            "node": "Search Other Projects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Other Projects": {
+      "main": [
+        [
+          {
+            "node": "Build Judge Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Judge Request": {
+      "main": [
+        [
+          {
+            "node": "Any candidates?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any candidates?": {
+      "main": [
+        [
+          {
+            "node": "Gemini Judge Matches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Judge Matches": {
+      "main": [
+        [
+          {
+            "node": "Format Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Matches": {
+      "main": [
+        [
+          {
+            "node": "Respond Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

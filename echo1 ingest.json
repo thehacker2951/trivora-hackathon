@@ -1,0 +1,733 @@
+{
+  "name": "Echo 1 - Ingest (Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "echo-ingest",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "9dc7c480-197a-4367-8a0d-0060f1874581",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "75e8b745-e8b2-491e-bdd9-b8375d35d9de"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO documents (title, source_type, project, author, doc_date, content_hash, status)\nVALUES ($1, $2, $3, $4, $5::date, md5($6), 'processing')\nON CONFLICT (content_hash) DO NOTHING\nRETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.body.title, $json.body.source_type || 'note', $json.body.project || null, $json.body.author || null, $json.body.doc_date || null, $json.body.text] }}"
+        }
+      },
+      "id": "bcfb2679-b4d0-4c48-a4c2-c26b4330ad84",
+      "name": "Insert Document",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Echo Postgres"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a9f7b0d7-5bad-44cc-ad06-57e2aaaf07a6",
+              "leftValue": "={{ String($json.id || '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8b8011a1-1100-4594-b64e-b79d307913bd",
+      "name": "New document?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({ status: 'duplicate', message: 'This document was already ingested' }) }}",
+        "options": {}
+      },
+      "id": "0aaa6942-b5e5-4c8b-a310-2e2b67b071f8",
+      "name": "Respond Duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst body = $('Webhook').first().json.body;\nconst docId = $input.first().json.id;\nconst text = String(body.text || '');\nconst size = 1800, overlap = 200;\nconst chunks = [];\nfor (let i = 0; i < text.length && chunks.length < 100; i += size - overlap) {\n  chunks.push({ text: text.slice(i, i + size) });\n}\nreturn [{ json: {\n  doc_id: docId,\n  project: body.project || null,\n  doc_date: body.doc_date || null,\n  chunks,\n  requestBody: { requests: chunks.map(c => ({\n    model: 'models/gemini-embedding-001',\n    content: { parts: [{ text: c.text }] },\n    outputDimensionality: 768\n  })) }\n}}];\n"
+      },
+      "id": "6510e56b-2f0e-4dcf-8547-6b2835ce57fb",
+      "name": "Chunk Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "9faeaecb-40a5-4c6c-a486-465e7ae4eaae",
+      "name": "Gemini Embed Chunks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Gemini API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst prep = $('Chunk Text').first().json;\nconst emb = $input.first().json.embeddings || [];\nif (emb.length !== prep.chunks.length) throw new Error('Embedding count mismatch: ' + emb.length + ' vs ' + prep.chunks.length);\nreturn prep.chunks.map((c, i) => ({ json: {\n  doc_id: prep.doc_id, chunk_index: i, content: c.text,\n  project: prep.project, unit_date: prep.doc_date,\n  embedding: '[' + emb[i].values.join(',') + ']'\n}}));\n"
+      },
+      "id": "7154075c-0c7a-4d6e-8bc6-bbdf1b297b55",
+      "name": "Pair Embeddings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO knowledge_units (doc_id, chunk_index, content, unit_type, project, unit_date, embedding)\nVALUES ($1, $2, $3, 'chunk', $4, $5::date, $6::vector);",
+        "options": {
+          "queryReplacement": "={{ [$json.doc_id, $json.chunk_index, $json.content, $json.project, $json.unit_date, $json.embedding] }}"
+        }
+      },
+      "id": "e7c3ea2c-9a57-42ef-9bf6-879e2c182563",
+      "name": "Insert Chunks",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1320,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Echo Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst body = $('Webhook').first().json.body;\nconst prompt = `You extract organizational knowledge from a document. Return ONLY JSON in this exact shape:\n{\"units\":[{\"type\":\"decision|claim|event|lesson|issue_fix\",\"summary\":\"one clear sentence\",\"rationale\":\"why it was decided / what caused it / how it was fixed\",\"owner\":\"person or team or null\",\"date\":\"YYYY-MM-DD or null\",\"entities\":[{\"name\":\"...\",\"type\":\"person|project|tech|team\"}]}]}\nRules: include only what is explicitly stated in the text. Do not guess or invent. Maximum 8 units. If nothing qualifies return {\"units\":[]}.\nUse type issue_fix for a problem together with its solution.\n\nDOCUMENT TITLE: ${body.title}\nDOCUMENT DATE: ${body.doc_date || 'unknown'}\nTEXT:\n${String(body.text).slice(0, 12000)}`;\nreturn [{ json: { reqBody: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } } } }];\n"
+      },
+      "id": "e5c7dec2-d305-4f3d-889b-67a8afb4ee8d",
+      "name": "Build Extraction Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.reqBody) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "006c7f1e-d6f9-4d4c-a192-51c960275963",
+      "name": "Gemini Extract Units",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Gemini API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst body = $('Webhook').first().json.body;\nconst docId = $('Insert Document').first().json.id;\nlet units = [];\ntry {\n  const t = $input.first().json.candidates[0].content.parts[0].text;\n  const parsed = JSON.parse(t.replace(/```json|```/g, '').trim());\n  units = Array.isArray(parsed.units) ? parsed.units : [];\n} catch (e) { units = []; }\nunits = units.filter(u => u && u.summary);\nif (units.length === 0) return [{ json: { no_units: true, doc_id: docId } }];\nreturn units.map(u => ({ json: {\n  doc_id: docId, project: body.project || null,\n  type: ['decision','claim','event','lesson','issue_fix'].includes(u.type) ? u.type : 'claim',\n  summary: u.summary, rationale: u.rationale || '', owner: u.owner || null,\n  unit_date: u.date || body.doc_date || null,\n  entities: Array.isArray(u.entities) ? u.entities : []\n}}));\n"
+      },
+      "id": "f2d761a5-c4db-4ba1-b601-608c39463c54",
+      "name": "Parse Units",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "88f38e14-0816-4c5e-a6b8-a1473db60b62",
+              "leftValue": "={{ $json.no_units ? '' : 'yes' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0de4a0cd-687b-4c57-91b2-13fa0f89836a",
+      "name": "Has units?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'models/gemini-embedding-001', content: { parts: [{ text: $json.summary + ' ' + $json.rationale }] }, outputDimensionality: 768 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5635189f-1154-471f-9d58-4568876d5922",
+      "name": "Gemini Embed Unit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Gemini API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst u = $('Parse Units').item.json;\nreturn { json: { ...u, embedding: '[' + $json.embedding.values.join(',') + ']' } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "ce15411b-089c-4f62-8db9-4ba12c663f37",
+      "name": "Attach Embedding",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, summary FROM knowledge_units\nWHERE unit_type <> 'chunk' AND status = 'active' AND project IS NOT DISTINCT FROM $1\n  AND 1 - (embedding <=> $2::vector) > 0.70\nORDER BY embedding <=> $2::vector LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$json.project, $json.embedding] }}"
+        }
+      },
+      "id": "7cc0adb6-f8b8-4324-8617-8e3c17f32d28",
+      "name": "Find Similar Unit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2860,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Echo Postgres"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "723a6e06-45fc-4a95-b829-4573b885b3a3",
+              "leftValue": "={{ String($json.id || '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9147e440-25b1-431e-ac99-544e8bd635a6",
+      "name": "Similar found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3080,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  contents: [{ parts: [{ text:\n`You compare two organizational knowledge records from the same project.\nOLD: ${$('Find Similar Unit').item.json.summary}\nNEW: ${$('Attach Embedding').item.json.summary} (${$('Attach Embedding').item.json.rationale})\nDecide how NEW relates to OLD. Return ONLY JSON: {\"relation\":\"supersedes|contradicts|consistent|unrelated\",\"reason\":\"one sentence\"}\n- supersedes: NEW is a later change or update that replaces OLD\n- contradicts: they state conflicting things and NEW does not clearly replace OLD\n- consistent: same meaning\n- unrelated: different topics` }] }],\n  generationConfig: { responseMimeType: 'application/json', temperature: 0 }\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "217eaf7a-93e1-406c-9a27-ab4368cf70db",
+      "name": "Gemini Judge Relation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Gemini API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst u = $('Attach Embedding').item.json;\nconst sim = $('Find Similar Unit').item.json || {};\nlet relation = 'none', reason = '';\nif (sim.id && $json.candidates) {\n  try {\n    const r = JSON.parse($json.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim());\n    if (['supersedes','contradicts','consistent','unrelated'].includes(r.relation)) relation = r.relation;\n    reason = r.reason || '';\n  } catch (e) {}\n}\nreturn { json: { ...u, old_id: sim.id || null, relation, reason,\n  metadata: JSON.stringify({ entities: u.entities, relation_reason: reason }) } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "9ed793a7-717d-42fd-a69a-9541b4b8faa8",
+      "name": "Parse Relation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ins AS (\n  INSERT INTO knowledge_units (doc_id, unit_type, summary, rationale, content, project, owner, unit_date, status, supersedes_id, embedding, metadata)\n  VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date,\n    CASE WHEN $9 = 'contradicts' THEN 'conflicted' ELSE 'active' END,\n    CASE WHEN $9 = 'supersedes' THEN $10::int END,\n    $11::vector, $12::jsonb)\n  RETURNING id\n), upd AS (\n  UPDATE knowledge_units\n  SET status = CASE WHEN $9 = 'supersedes' THEN 'superseded' ELSE 'conflicted' END\n  WHERE id = $10::int AND $9 IN ('supersedes', 'contradicts')\n  RETURNING id\n), cf AS (\n  INSERT INTO conflicts (unit_a, unit_b, description)\n  SELECT $10::int, ins.id, $13 FROM ins WHERE $9 = 'contradicts' AND $10::int IS NOT NULL\n  RETURNING id\n)\nSELECT (SELECT id FROM ins) AS id, $9 AS relation;",
+        "options": {
+          "queryReplacement": "={{ [$json.doc_id, $json.type, $json.summary, $json.rationale, $json.summary + ' ' + $json.rationale, $json.project, $json.owner, $json.unit_date, $json.relation, $json.old_id, $json.embedding, $json.metadata, $json.reason] }}"
+        }
+      },
+      "id": "9e5d4c5d-e49e-4ad9-975d-ef49e4b58fe0",
+      "name": "Insert Unit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        3740,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Echo Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\nconst docId = $('Insert Document').first().json.id;\nif (items.length === 1 && items[0].json.no_units) {\n  return [{ json: { status: 'ingested', doc_id: docId, units_extracted: 0, supersedes: 0, contradicts: 0 } }];\n}\nconst rel = items.map(i => i.json.relation);\nreturn [{ json: { status: 'ingested', doc_id: docId, units_extracted: items.length,\n  supersedes: rel.filter(r => r === 'supersedes').length,\n  contradicts: rel.filter(r => r === 'contradicts').length } }];\n"
+      },
+      "id": "d42fce88-68d4-49e3-8e5f-499bfafac33f",
+      "name": "Summarize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE documents SET status = 'processed' WHERE id = $1 RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.doc_id] }}"
+        }
+      },
+      "id": "4c590bee-6c3c-41b7-b8e7-4fa2664568b7",
+      "name": "Mark Processed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        4180,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Echo Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Summarize').first().json }}",
+        "options": {}
+      },
+      "id": "38cb3a6d-b716-4df0-b2ce-4b77d22becb5",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4400,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Insert Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Document": {
+      "main": [
+        [
+          {
+            "node": "New document?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New document?": {
+      "main": [
+        [
+          {
+            "node": "Chunk Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk Text": {
+      "main": [
+        [
+          {
+            "node": "Gemini Embed Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embed Chunks": {
+      "main": [
+        [
+          {
+            "node": "Pair Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pair Embeddings": {
+      "main": [
+        [
+          {
+            "node": "Insert Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Chunks": {
+      "main": [
+        [
+          {
+            "node": "Build Extraction Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Extraction Request": {
+      "main": [
+        [
+          {
+            "node": "Gemini Extract Units",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Extract Units": {
+      "main": [
+        [
+          {
+            "node": "Parse Units",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Units": {
+      "main": [
+        [
+          {
+            "node": "Has units?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has units?": {
+      "main": [
+        [
+          {
+            "node": "Gemini Embed Unit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Embed Unit": {
+      "main": [
+        [
+          {
+            "node": "Attach Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Embedding": {
+      "main": [
+        [
+          {
+            "node": "Find Similar Unit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Similar Unit": {
+      "main": [
+        [
+          {
+            "node": "Similar found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Similar found?": {
+      "main": [
+        [
+          {
+            "node": "Gemini Judge Relation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Parse Relation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Judge Relation": {
+      "main": [
+        [
+          {
+            "node": "Parse Relation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Relation": {
+      "main": [
+        [
+          {
+            "node": "Insert Unit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Unit": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Processed": {
+      "main": [
+        [
+          {
+            "node": "Respond OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
