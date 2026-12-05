@@ -45,7 +45,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "v8R7YfZKG1dwNmr7",
-          "name": "Header Auth account"
+          "name": "header auth account"
         }
       }
     },
@@ -160,7 +160,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "v8R7YfZKG1dwNmr7",
-          "name": "Header Auth account"
+          "name": "header auth account"
         }
       }
     },

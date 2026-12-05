@@ -131,7 +131,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "v8R7YfZKG1dwNmr7",
-          "name": "Header Auth account"
+          "name": "header auth account"
         }
       }
     },
@@ -211,7 +211,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "v8R7YfZKG1dwNmr7",
-          "name": "Header Auth account"
+          "name": "header auth account"
         }
       }
     },
@@ -289,7 +289,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "v8R7YfZKG1dwNmr7",
-          "name": "Header Auth account"
+          "name": "header auth account"
         }
       }
     },
@@ -392,7 +392,7 @@
       "credentials": {
         "httpHeaderAuth": {
           "id": "v8R7YfZKG1dwNmr7",
-          "name": "Header Auth account"
+          "name": "header auth account"
         }
       }
     },
@@ -734,7 +734,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "c3cef2e1-406e-4d8c-8790-9dd412412954",
+  "versionId": "ef2e29f5-8d22-49db-ada8-d3905a115c28",
   "meta": {
     "instanceId": "aea0ae1ffaeb9c0b17aa5f55125c9b1ff18f1399dbd106c400704fbaf0b07c59"
   },
