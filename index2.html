@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Echo — Organizational Memory &amp; Forgotten Knowledge Discovery</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: #000000;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    /* ==================== FULL-SCREEN INTERACTIVE GALAXY CANVAS ==================== */
+    #galaxy-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      background: #000000;
+      display: block;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.85s ease;
+    }
+
+    /* Subtly dim galaxy when inside Dashboard, restore full brightness in Clear View */
+    body:not(.in-login) #galaxy-canvas {
+      opacity: 0.42;
+    }
+    body.clear-view #galaxy-canvas {
+      opacity: 1 !important;
+    }
+
+    /* ==================== CINEMATIC LOGIN / GREETING OVERLAY ==================== */
+    #login-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.75s ease;
+    }
+    body:not(.in-login) #login-overlay {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Split Typography: "Project" (far left) & "Echo" (far right) */
+    .split-word {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-weight: 400;
+      font-size: clamp(1.6rem, 3.6vw, 2.85rem);
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      user-select: none;
+      pointer-events: none;
+      display: flex;
+      gap: 0.02em;
+    }
+    .split-word-left {
+      left: 6vw;
+    }
+    .split-word-right {
+      right: 6vw;
+    }
+
+    .split-char {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .split-char.revealed {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Top Center Subtle Greeting */
+    #login-greeting {
+      position: fixed;
+      top: 2.2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.65);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+      pointer-events: none;
+    }
+    #login-greeting.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Center Sleek Glass Login Bar */
+    #login-bar-wrap {
+      position: fixed;
+      bottom: 2.25rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      width: calc(100% - 2rem);
+      max-width: 460px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #login-bar-wrap.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .login-glass-bar {
+      background: rgba(10, 12, 20, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .start-pill-btn {
+      background: linear-gradient(135deg, #ffffff 0%, #bae6fd 100%);
+      color: #020617;
+      box-shadow: 0 0 22px rgba(125, 211, 252, 0.4);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .start-pill-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(125, 211, 252, 0.65);
+    }
+
+    /* ==================== FOREGROUND DASHBOARD SHELL ==================== */
+    #app-shell {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.7s ease;
+    }
+    body.in-login #app-shell {
+      opacity: 0;
+      transform: translateY(16px);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Clear View Mode: fades UI panels so user can admire & interact with galaxy */
+    #app-main {
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    body.clear-view #app-main {
+      opacity: 0.08;
+      pointer-events: none;
+      transform: scale(0.99);
+    }
+
+    /* Glassmorphic Obsidian Cards */
+    .glass-card {
+      background: rgba(9, 13, 24, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(125, 211, 252, 0.15);
+      box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .glass-nav {
+      background: rgba(5, 8, 18, 0.74);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(125, 211, 252, 0.14);
+    }
+
+    .glass-input {
+      background: rgba(4, 7, 15, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.16);
+      color: #f8fafc;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .glass-input:focus {
+      outline: none;
+      border-color: rgba(56, 189, 248, 0.65);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+    }
+
+    /* Strict Tab Switching (Zero Overlap) */
+    .tab-content {
+      display: none !important;
+    }
+    .tab-content.active.grid-view {
+      display: grid !important;
+      animation: fadeSlide 0.25s ease-out;
+    }
+    .tab-content.active.flex-view {
+      display: flex !important;
+      animation: fadeSlide 0.25s ease-out;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .brand-gradient {
+      background: linear-gradient(95deg, #f8fafc 0%, #7dd3fc 50%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Sonar Radar Animation */
+    @keyframes sonarRing {
+      0% { transform: scale(0.55); opacity: 0.9; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    .sonar-pulse {
+      animation: sonarRing 2.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    .sonar-pulse-2 {
+      animation: sonarRing 2.4s cubic-bezier(0.215, 0.61, 0.355, 1) 1.2s infinite;
+    }
+
+    @keyframes radarSweep {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .radar-sweep-cone {
+      background: conic-gradient(from 0deg, rgba(56, 189, 248, 0.55) 0deg, rgba(56, 189, 248, 0) 90deg, transparent 360deg);
+      animation: radarSweep 1.6s linear infinite;
+    }
+
+    /* Alert Semantic Glows */
+    .alert-amber {
+      background: rgba(245, 158, 11, 0.11);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      box-shadow: 0 0 28px -8px rgba(245, 158, 11, 0.3);
+    }
+    .alert-crimson {
+      background: rgba(239, 68, 68, 0.11);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      box-shadow: 0 0 28px -8px rgba(239, 68, 68, 0.32);
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(2, 3, 8, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(125, 211, 252, 0.22); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(125, 211, 252, 0.4); }
+  </style>
+</head>
+<body class="in-login font-sans antialiased selection:bg-sky-500/30 selection:text-sky-100">
+
+  <!-- ==================== 1. INTERACTIVE GALAXY CANVAS ==================== -->
+  <canvas id="galaxy-canvas"></canvas>
+
+  <!-- ==================== 2. CINEMATIC LOGIN / GREETING OVERLAY ==================== -->
+  <div id="login-overlay">
+    <!-- Top Center Subtle Greeting (Fades in at 2.5s) -->
+    <div id="login-greeting">
+      GOOD DAY &bull; <span id="greeting-time-label">GOOD EVENING</span>
+    </div>
+
+    <!-- Far Left Split Word: "Project" (Letter-by-letter reveal 0.0s–1.2s) -->
+    <div id="split-left" class="split-word split-word-left" aria-label="Project"></div>
+
+    <!-- Far Right Split Word: "Echo" (Letter-by-letter reveal 0.0s–1.2s) -->
+    <div id="split-right" class="split-word split-word-right" aria-label="Echo"></div>
+
+    <!-- Bottom Center Sleek Glass Login Bar (Fades in at 3.0s) -->
+    <div id="login-bar-wrap">
+      <form id="login-form" class="login-glass-bar rounded-full p-1.5 pl-4 flex items-center gap-2">
+        <input
+          id="login-name-input"
+          type="text"
+          autocomplete="off"
+          placeholder="Enter your name or team (optional)"
+          class="flex-1 bg-transparent border-none text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none min-w-0"
+        />
+        <button
+          type="submit"
+          class="start-pill-btn shrink-0 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold tracking-wide cursor-pointer flex items-center gap-1.5"
+        >
+          <span>Click to Start</span>
+          <span>&rarr;</span>
+        </button>
+      </form>
+      <p class="text-center text-[10px] font-mono text-white/40 tracking-widest uppercase mt-2.5">
+        Move cursor over galaxy to interact
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- ==================== 3. OBSIDIAN COMMAND CENTER DASHBOARD ==================== -->
+  <div id="app-shell">
+    <!-- Top Header Bar -->
+    <header class="glass-nav sticky top-0 z-30 w-full">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Left: Logo + Optional User Greeting Badge -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight brand-gradient leading-none">
+                ⚡ Project Echo
+              </h1>
+              <p class="text-[11px] text-slate-400 font-medium mt-1 tracking-wide">
+                Organizational Memory &amp; Forgotten Knowledge Discovery
+              </p>
+            </div>
+            <span id="user-badge" class="hidden px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-xs font-mono text-sky-200"></span>
+          </div>
+
+          <!-- Mobile Clear View -->
+          <button type="button" onclick="toggleClearView()" class="clear-view-btn lg:hidden px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-sky-400/25 text-xs font-medium text-sky-200 hover:bg-sky-500/20 transition-all">
+            🌌 Clear View
+          </button>
+        </div>
+
+        <!-- Center: 3-Tab Navigation -->
+        <nav class="flex items-center gap-1 p-1 rounded-xl bg-slate-950/75 border border-sky-400/15 self-start lg:self-auto overflow-x-auto max-w-full">
+          <button id="tab-btn-radar" type="button" onclick="switchTab('radar')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-sky-400 text-slate-950 shadow-[0_0_16px_rgba(56,189,248,0.45)]">
+            1. Echo Radar
+          </button>
+          <button id="tab-btn-vault" type="button" onclick="switchTab('vault')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap text-slate-300 hover:text-white hover:bg-white/5">
+            2. Memory Vault
+          </button>
+          <button id="tab-btn-chat" type="button" onclick="switchTab('chat')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap text-slate-300 hover:text-white hover:bg-white/5">
+            3. Ask Echo
+          </button>
+        </nav>
+
+        <!-- Right: Status Pill, Clear View, Login / Intro Replay -->
+        <div class="flex items-center flex-wrap gap-2">
+          <button type="button" onclick="openWebhookModal()" id="mode-badge" title="Configure n8n Webhooks or Toggle Live Mode" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/35 hover:bg-amber-500/25 transition-all">
+            <span id="mode-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="mode-label">Demo Mode</span>
+          </button>
+
+          <button type="button" onclick="toggleClearView()" class="clear-view-btn hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900/75 hover:bg-sky-500/20 text-sky-200 border border-sky-400/25 transition-all">
+            <span>🌌 Clear View</span>
+          </button>
+
+          <button type="button" onclick="replayLoginIntro()" title="Return to Login & Replay 5s Galaxy Intro" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900/75 hover:bg-indigo-500/20 text-indigo-200 border border-indigo-400/25 transition-all">
+            <span>✦ Login / Intro</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main id="app-main" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+      <!-- ==================== TAB 1: ECHO RADAR ==================== -->
+      <section id="tab-radar" class="tab-content active grid-view grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Panel: Issue Input & Demo Triggers -->
+        <div class="lg:col-span-5 glass-card rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="radar" class="w-4 h-4 text-sky-400"></i>
+              <span>Scan Issue or Proposal</span>
+            </h2>
+            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25">
+              Proactive
+            </span>
+          </div>
+
+          <!-- 3 One-Click Demo Triggers -->
+          <div class="mb-4">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2">
+              Quick-Fill Demo Scenarios
+            </div>
+            <div class="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+              <button type="button" onclick="triggerDemoScenario('timeout')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-400/30 transition-all text-left">
+                A. Project B 504 Timeout
+              </button>
+              <button type="button" onclick="triggerDemoScenario('apikey')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-200 border border-red-400/30 transition-all text-left">
+                B. 180-Day API Policy Conflict
+              </button>
+              <button type="button" onclick="triggerDemoScenario('cloudfast')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 border border-rose-400/30 transition-all text-left">
+                C. CloudFast Storage Proposal
+              </button>
+            </div>
+          </div>
+
+          <form id="radar-form" class="space-y-4">
+            <div>
+              <label for="radar-issue" class="block text-xs font-medium text-slate-300 mb-1.5">
+                Current Bug, Incident, or Architectural Proposal
+              </label>
+              <textarea id="radar-issue" rows="6" required placeholder="Paste a new bug report, incident log, or team proposal to scan against organizational memory..." class="glass-input w-full rounded-xl px-3.5 py-3 text-sm leading-relaxed resize-none"></textarea>
+            </div>
+
+            <button id="radar-scan-btn" type="submit" class="w-full py-3 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-[0_0_24px_rgba(56,189,248,0.35)] active:scale-[0.99]">
+              <i data-lucide="scan-search" class="w-4 h-4"></i>
+              <span>Scan Organizational Memory</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Right Panel: Glowing Sonar + Live Echo Alert + History -->
+        <div class="lg:col-span-7 glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-sky-400/15">
+            <div class="flex items-center gap-4">
+              <div class="relative w-14 h-14 rounded-full bg-slate-950/80 border border-sky-400/35 flex items-center justify-center shrink-0 overflow-hidden">
+                <div class="sonar-pulse absolute inset-1 rounded-full border border-sky-400/70"></div>
+                <div class="sonar-pulse-2 absolute inset-1 rounded-full border border-sky-400/45"></div>
+                <div id="radar-sweep-ring" class="radar-sweep-cone hidden absolute inset-0 rounded-full"></div>
+                <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8] relative z-10"></div>
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-white">Echo Radar — Proactive Alert Feed</h2>
+                <p id="radar-status-text" class="text-xs text-slate-400 mt-0.5">
+                  Standing by. Click a Demo Scenario or paste an issue to scan Neon pgvector memory.
+                </p>
+              </div>
+            </div>
+            <span id="radar-indexed-badge" class="self-start sm:self-center text-[11px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 px-2.5 py-1 rounded-lg">
+              8 Docs Indexed
+            </span>
+          </div>
+
+          <!-- Active Echo Alert Output Card -->
+          <div id="radar-result-slot">
+            <div class="rounded-xl border border-dashed border-sky-400/20 bg-slate-950/40 p-6 text-center">
+              <i data-lucide="sparkles" class="w-6 h-6 text-sky-400/80 mx-auto mb-2"></i>
+              <p class="text-sm font-medium text-slate-200">No Active Echo Alert Yet</p>
+              <p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                Click <strong class="text-amber-300">A. Project B 504 Timeout</strong> on the left to watch Project Echo automatically surface Team Alpha's forgotten Redis fix.
+              </p>
+            </div>
+          </div>
+
+          <!-- Recent Alert History -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Recent Alert History</span>
+              <span id="radar-history-count" class="text-[11px] font-mono text-slate-500">0 alerts</span>
+            </div>
+            <div id="radar-history-list" class="space-y-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: MEMORY VAULT ==================== -->
+      <section id="tab-vault" class="tab-content grid-view grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Panel: Document Ingestion -->
+        <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="database" class="w-4 h-4 text-sky-400"></i>
+              <span>Ingest Organizational Knowledge</span>
+            </h2>
+            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25">
+              Neon + S3
+            </span>
+          </div>
+
+          <!-- Drag & Drop Zone -->
+          <div id="vault-dropzone" class="relative mb-4 rounded-xl border-2 border-dashed border-sky-400/25 hover:border-sky-400/60 bg-slate-950/50 p-4 text-center transition-all cursor-pointer">
+            <input id="vault-file-input" type="file" accept=".txt,.md" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <i data-lucide="upload-cloud" class="w-6 h-6 text-sky-400 mx-auto mb-1.5"></i>
+            <p class="text-xs sm:text-sm font-medium text-slate-200">
+              Drag &amp; drop a <span class="font-mono text-sky-300">.txt</span> or <span class="font-mono text-sky-300">.md</span> file, or click to browse
+            </p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Auto-fills Document Title &amp; Content</p>
+          </div>
+
+          <form id="vault-form" class="space-y-3.5">
+            <div>
+              <label for="vault-title" class="block text-xs font-medium text-slate-300 mb-1">Document Title</label>
+              <input id="vault-title" type="text" required placeholder="e.g., 09_api_gateway_postmortem.txt" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="vault-date" class="block text-xs font-medium text-slate-300 mb-1">Date</label>
+                <input id="vault-date" type="date" required class="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm" />
+              </div>
+              <div>
+                <label for="vault-team" class="block text-xs font-medium text-slate-300 mb-1">Team</label>
+                <input id="vault-team" type="text" required placeholder="e.g., Infrastructure Team" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm" />
+              </div>
+            </div>
+
+            <!-- Category Pills -->
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">Category</label>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" data-cat="Meeting" onclick="selectVaultCategory(this)" class="vault-cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-slate-900/70 text-slate-400 border-sky-400/15 hover:text-slate-200">Meeting</button>
+                <button type="button" data-cat="Postmortem" onclick="selectVaultCategory(this)" class="vault-cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-sky-400/20 text-sky-200 border-sky-400/50">Postmortem</button>
+                <button type="button" data-cat="Policy" onclick="selectVaultCategory(this)" class="vault-cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-slate-900/70 text-slate-400 border-sky-400/15 hover:text-slate-200">Policy</button>
+                <button type="button" data-cat="Decision" onclick="selectVaultCategory(this)" class="vault-cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-slate-900/70 text-slate-400 border-sky-400/15 hover:text-slate-200">Decision</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="vault-content" class="block text-xs font-medium text-slate-300 mb-1">Content</label>
+              <textarea id="vault-content" rows="4" required placeholder="Paste meeting transcript, bug postmortem, or policy text..." class="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm resize-none"></textarea>
+            </div>
+
+            <!-- 4-Step Pipeline Visualizer -->
+            <div id="vault-progress" class="hidden rounded-xl bg-slate-950/75 border border-sky-400/20 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-[11px] font-mono text-sky-300">
+                <span id="vault-progress-label">1. Extract Units...</span>
+                <span id="vault-progress-pct">25%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="vault-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-300" style="width: 0%;"></div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono text-slate-400">
+                <span id="vstep-1">1. Extract Units</span>
+                <span id="vstep-2">2. Gemini Embeddings</span>
+                <span id="vstep-3">3. Neon pgvector</span>
+                <span id="vstep-4">4. AWS S3</span>
+              </div>
+            </div>
+
+            <button id="vault-submit-btn" type="submit" class="w-full py-3 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-[0_0_24px_rgba(56,189,248,0.35)]">
+              <i data-lucide="hard-drive-upload" class="w-4 h-4"></i>
+              <span>Ingest into Memory</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Right Panel: Searchable Stored Records -->
+        <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="folder-archive" class="w-4 h-4 text-sky-400"></i>
+              <span>Indexed Memory Log</span>
+            </h2>
+            <span id="vault-count-label" class="text-xs font-mono text-sky-300">8 records</span>
+          </div>
+
+          <!-- Search Filter -->
+          <div class="relative mb-3.5">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="vault-search"
+              type="text"
+              oninput="renderVaultList()"
+              placeholder="Search documents by title, team, or keyword..."
+              class="glass-input w-full rounded-xl pl-10 pr-3.5 py-2 text-xs sm:text-sm"
+            />
+          </div>
+
+          <div id="vault-list" class="space-y-3 max-h-[520px] overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: ASK ECHO (GROUNDED RAG CHAT) ==================== -->
+      <section id="tab-chat" class="tab-content flex-view flex-col max-w-4xl mx-auto w-full h-[calc(100vh-148px)] min-h-[520px]">
+        <div class="glass-card rounded-2xl flex-1 flex flex-col overflow-hidden">
+          <!-- Chat Header -->
+          <div class="px-5 py-3.5 border-b border-sky-400/15 flex items-center justify-between gap-2 bg-slate-950/40">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+              <h2 class="text-sm sm:text-base font-bold text-white">Ask Echo — Grounded Organizational Chat</h2>
+            </div>
+            <button type="button" onclick="resetChat()" class="px-2.5 py-1 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-sky-400/20 text-xs text-slate-300 transition-colors">
+              Clear
+            </button>
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="chat-messages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"></div>
+
+          <!-- Starter Chips & Input Bar -->
+          <div class="p-4 border-t border-sky-400/15 bg-slate-950/55 space-y-3">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="askStarter('How did we fix the 504 timeout?')" class="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-500/20 border border-sky-400/25 text-xs text-sky-200 transition-all">
+                How did we fix the 504 timeout?
+              </button>
+              <button type="button" onclick="askStarter('What is our current cloud storage vendor?')" class="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-500/20 border border-sky-400/25 text-xs text-sky-200 transition-all">
+                What is our current cloud storage vendor?
+              </button>
+              <button type="button" onclick="askStarter('Are there any API key policy conflicts?')" class="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-500/20 border border-sky-400/25 text-xs text-sky-200 transition-all">
+                Are there any API key policy conflicts?
+              </button>
+            </div>
+
+            <form id="chat-form" class="flex gap-2.5">
+              <input id="chat-input" type="text" required placeholder="Ask about past decisions, technical fixes, or company policies..." class="glass-input flex-1 rounded-xl px-4 py-3 text-sm" />
+              <button id="chat-send-btn" type="submit" class="px-5 py-3 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm flex items-center gap-2 transition-all shrink-0">
+                <span>Ask</span>
+                <i data-lucide="send" class="w-4 h-4"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 4. n8n WEBHOOK CONFIG MODAL ==================== -->
+  <div id="webhook-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-card rounded-2xl max-w-lg w-full p-6 border border-sky-400/25">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="webhook" class="w-5 h-5 text-sky-400"></i>
+          <h3 class="text-base font-bold text-white">n8n Webhook Configuration</h3>
+        </div>
+        <button type="button" onclick="closeWebhookModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+        Paste Member 2's Production n8n Webhook URLs below to switch from offline <strong class="text-amber-300">Demo Mode</strong> to <strong class="text-emerald-300">Live n8n Mode</strong>. Saved locally in your browser.
+      </p>
+
+      <form id="webhook-form" class="space-y-3.5">
+        <div>
+          <label for="wh-upload" class="block text-xs font-mono text-slate-300 mb-1">1. Upload / Ingest Webhook URL</label>
+          <input id="wh-upload" type="url" placeholder="https://your-n8n.app/webhook/upload" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+        </div>
+        <div>
+          <label for="wh-chat" class="block text-xs font-mono text-slate-300 mb-1">2. Chat / Q&amp;A Webhook URL</label>
+          <input id="wh-chat" type="url" placeholder="https://your-n8n.app/webhook/chat" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+        </div>
+        <div>
+          <label for="wh-discovery" class="block text-xs font-mono text-slate-300 mb-1">3. Issue Discovery Webhook URL</label>
+          <input id="wh-discovery" type="url" placeholder="https://your-n8n.app/webhook/discover" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs font-mono" />
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-200">
+            <input id="wh-live-toggle" type="checkbox" class="rounded bg-slate-900 border-sky-400/40 text-sky-400 focus:ring-sky-400" />
+            <span>Enable Live n8n Mode</span>
+          </label>
+          <button type="button" onclick="clearWebhooks()" class="text-xs text-rose-300 hover:text-rose-200 underline">
+            Reset to Demo
+          </button>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
+          <button type="button" onclick="closeWebhookModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-medium text-slate-300">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-bold">
+            Save Configuration
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 5. INTERACTIVE GALAXY + APP ENGINE ==================== -->
+  <script>
+    // =========================================================================
+    // PART A: CHOREOGRAPHED 5-SECOND SPIRAL GALAXY INTRO & PHYSICS ENGINE
+    // =========================================================================
+    const GalaxyEngine = (() => {
+      const canvas = document.getElementById('galaxy-canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Physics & Interaction Tuning
+      const pointer = { x: -9999, y: -9999, active: false };
+      const REPEL_RADIUS = 125;
+      const REPEL_FORCE = 5.4;
+      const SPRING = 0.048;
+      const FRICTION = 0.85;
+
+      // Offscreen Pre-Rendered Glow Sprites for Crisp 60fps Starlight Bloom
+      const SPRITE_COLORS = [
+        { core: '#ffffff', mid: 'rgba(255,255,255,0.65)', outer: 'rgba(224,242,254,0)' }, // 0: Pure White
+        { core: '#f0f9ff', mid: 'rgba(186,230,253,0.62)', outer: 'rgba(186,230,253,0)' }, // 1: Ice Blue
+        { core: '#e0f2fe', mid: 'rgba(125,211,252,0.58)', outer: 'rgba(56,189,248,0)'  }, // 2: Soft Cyan
+        { core: '#fff7ed', mid: 'rgba(253,186,116,0.62)', outer: 'rgba(245,158,11,0)'  }  // 3: Warm Amber/Gold
+      ];
+
+      function createGlowSprite(palette) {
+        const s = 48;
+        const off = document.createElement('canvas');
+        off.width = s;
+        off.height = s;
+        const octx = off.getContext('2d');
+        const g = octx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+        g.addColorStop(0, palette.core);
+        g.addColorStop(0.22, palette.mid);
+        g.addColorStop(1, palette.outer);
+        octx.fillStyle = g;
+        octx.fillRect(0, 0, s, s);
+        return off;
+      }
+
+      const sprites = SPRITE_COLORS.map(createGlowSprite);
+
+      let bgStars = [];
+      let spiralParticles = [];
+      let coreX = width * 0.5;
+      let coreY = height * 0.52;
+      let baseScale = Math.min(width, height) * 0.4;
+
+      // Intro Choreography Timing
+      let introStartTime = performance.now();
+      let galaxyRotation = 0;
+
+      function pickSpriteIndex(biasWarm = false) {
+        const r = Math.random();
+        if (biasWarm) {
+          if (r < 0.35) return 0;
+          if (r < 0.58) return 1;
+          if (r < 0.74) return 2;
+          return 3;
+        }
+        if (r < 0.44) return 0;
+        if (r < 0.70) return 1;
+        if (r < 0.86) return 2;
+        return 3;
+      }
+
+      function makeParticle(relX, relY, size, spriteIdx, alpha) {
+        // Random scattered starting position across the entire viewport (Phase 2)
+        const startX = Math.random() * width;
+        const startY = Math.random() * height;
+        const distFromCenter = Math.hypot(relX, relY);
+        const angleFromCenter = Math.atan2(relY, relX);
+        return {
+          relX,
+          relY,
+          dist: distFromCenter,
+          baseAngle: angleFromCenter,
+          startX,
+          startY,
+          x: startX,
+          y: startY,
+          vx: 0,
+          vy: 0,
+          size,
+          spriteIdx,
+          baseAlpha: alpha,
+          phase: Math.random() * Math.PI * 2,
+          twinkle: 0.014 + Math.random() * 0.028,
+          fadeDelay: Math.random() * 0.65 // staggered fade-in during Phase 2
+        };
+      }
+
+      function buildGalaxy() {
+        coreX = width * 0.5;
+        coreY = height * 0.52;
+        baseScale = Math.min(width, height) * 0.41;
+
+        // 1. ~220 Faint Deep-Space Background Stars
+        bgStars = [];
+        const bgColors = ['#ffffff', '#bae6fd', '#fdba74', '#7dd3fc'];
+        for (let i = 0; i < 220; i++) {
+          bgStars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: 0.45 + Math.random() * 1.15,
+            alpha: 0.16 + Math.random() * 0.52,
+            twinkleSpeed: 0.008 + Math.random() * 0.024,
+            phase: Math.random() * Math.PI * 2,
+            color: bgColors[Math.floor(Math.random() * bgColors.length)]
+          });
+        }
+
+        // 2. ~1,800 Spiral Galaxy Starlight Particles
+        spiralParticles = [];
+
+        // Core dense halo (~240 stars)
+        for (let i = 0; i < 240; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.pow(Math.random(), 1.9) * baseScale * 0.23;
+          spiralParticles.push(makeParticle(
+            Math.cos(angle) * dist,
+            Math.sin(angle) * dist,
+            2.4 + Math.random() * 6.0,
+            pickSpriteIndex(false),
+            0.55 + Math.random() * 0.45
+          ));
+        }
+
+        // Signature Sweeping Outer Arm curving up top-left & hooking right at top (~660 stars)
+        for (let i = 0; i < 660; i++) {
+          const t = i / 660;
+          const theta = -0.35 + t * Math.PI * 3.15;
+          const radius = baseScale * (0.08 + Math.pow(t, 1.12) * 0.94);
+
+          let rx = Math.cos(theta) * radius * 0.95;
+          let ry = Math.sin(theta) * radius * 1.06;
+          if (t > 0.6) {
+            const extra = (t - 0.6) / 0.4;
+            ry -= extra * baseScale * 0.32;
+            rx += extra * baseScale * 0.14;
+          }
+
+          const spreadX = (5 + t * 26) * (Math.random() - 0.5) * 1.45;
+          const spreadY = (5 + t * 26) * (Math.random() - 0.5) * 1.45;
+          const isNode = Math.random() < 0.085;
+          spiralParticles.push(makeParticle(
+            rx + spreadX,
+            ry + spreadY,
+            isNode ? (9.5 + Math.random() * 13) : (2.1 + Math.random() * 5.8),
+            pickSpriteIndex(t > 0.22),
+            isNode ? 0.95 : (0.42 + Math.random() * 0.55)
+          ));
+        }
+
+        // Secondary Tightly Wound Logarithmic Arm (~520 stars)
+        for (let i = 0; i < 520; i++) {
+          const t = i / 520;
+          const theta = Math.PI - 0.35 + t * Math.PI * 2.45;
+          const radius = baseScale * (0.08 + Math.pow(t, 1.08) * 0.72);
+
+          const rx = Math.cos(theta) * radius * 0.96;
+          const ry = Math.sin(theta) * radius * 1.02;
+          const spreadX = (5 + t * 22) * (Math.random() - 0.5) * 1.4;
+          const spreadY = (5 + t * 22) * (Math.random() - 0.5) * 1.4;
+          const isNode = Math.random() < 0.08;
+          spiralParticles.push(makeParticle(
+            rx + spreadX,
+            ry + spreadY,
+            isNode ? (8.5 + Math.random() * 12) : (2.0 + Math.random() * 5.5),
+            pickSpriteIndex(t > 0.2),
+            isNode ? 0.92 : (0.4 + Math.random() * 0.55)
+          ));
+        }
+
+        // Third Inner Filament & Star Dust Spur (~380 stars)
+        for (let i = 0; i < 380; i++) {
+          const t = Math.random();
+          const theta = 1.15 + t * Math.PI * 2.15;
+          const radius = baseScale * (0.11 + t * 0.64);
+          const rx = Math.cos(theta) * radius + (Math.random() - 0.5) * 32;
+          const ry = Math.sin(theta) * radius + (Math.random() - 0.5) * 32;
+          spiralParticles.push(makeParticle(
+            rx,
+            ry,
+            1.8 + Math.random() * 4.4,
+            pickSpriteIndex(true),
+            0.32 + Math.random() * 0.45
+          ));
+        }
+      }
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        buildGalaxy();
+      }
+
+      function resetIntro() {
+        introStartTime = performance.now();
+        galaxyRotation = 0;
+        for (let i = 0; i < spiralParticles.length; i++) {
+          const p = spiralParticles[i];
+          p.startX = Math.random() * width;
+          p.startY = Math.random() * height;
+          p.x = p.startX;
+          p.y = p.startY;
+          p.vx = 0;
+          p.vy = 0;
+        }
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('mousemove', (e) => {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+      });
+      window.addEventListener('mouseleave', () => { pointer.active = false; });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          pointer.x = e.touches[0].clientX;
+          pointer.y = e.touches[0].clientY;
+          pointer.active = true;
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', () => { pointer.active = false; });
+
+      // Smooth cubic ease-in-out
+      function easeInOutCubic(x) {
+        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      }
+
+      let frame = 0;
+
+      function renderLoop(now) {
+        frame++;
+        const elapsed = (now - introStartTime) / 1000; // seconds since intro start
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        // Background starfield fade-in (0.8s -> 2.0s)
+        const bgFade = Math.max(0, Math.min(1, (elapsed - 0.8) / 1.2));
+        if (bgFade > 0) {
+          for (let i = 0; i < bgStars.length; i++) {
+            const s = bgStars[i];
+            const tw = 0.72 + 0.28 * Math.sin(frame * s.twinkleSpeed + s.phase);
+            ctx.globalAlpha = s.alpha * tw * bgFade;
+            ctx.fillStyle = s.color;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Phase 4 gentle continuous rotation after 4.6s
+        if (elapsed > 4.6) {
+          galaxyRotation += 0.00055;
+        }
+
+        // Galactic Core Glow fades in during coalescence (2.8s -> 5.0s)
+        ctx.globalCompositeOperation = 'lighter';
+        const coreAlpha = Math.max(0, Math.min(1, (elapsed - 2.8) / 2.2));
+        if (coreAlpha > 0) {
+          ctx.globalAlpha = coreAlpha;
+          const outerHalo = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, baseScale * 0.42);
+          outerHalo.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+          outerHalo.addColorStop(0.14, 'rgba(220, 240, 255, 0.58)');
+          outerHalo.addColorStop(0.35, 'rgba(130, 185, 255, 0.16)');
+          outerHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = outerHalo;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, baseScale * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+
+          const innerCore = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, baseScale * 0.13);
+          innerCore.addColorStop(0, 'rgba(255, 255, 255, 1)');
+          innerCore.addColorStop(0.45, 'rgba(240, 248, 255, 0.85)');
+          innerCore.addColorStop(1, 'rgba(200, 230, 255, 0)');
+          ctx.fillStyle = innerCore;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, baseScale * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Coalescence progress (Phase 3: 2.2s -> 5.2s)
+        const coalesceRaw = Math.max(0, Math.min(1, (elapsed - 2.2) / 3.0));
+        const coalesceEase = easeInOutCubic(coalesceRaw);
+        // Brief bright central gravitational swirl mid-coalescence
+        const swirlAngle = (1 - coalesceEase) * Math.sin(coalesceRaw * Math.PI) * 2.4;
+        const centerPull = Math.sin(coalesceRaw * Math.PI) * 0.35;
+
+        const repelSq = REPEL_RADIUS * REPEL_RADIUS;
+        const interactive = elapsed >= 5.0;
+
+        for (let i = 0; i < spiralParticles.length; i++) {
+          const p = spiralParticles[i];
+
+          // Phase 2 fade-in (0.8s -> 2.2s)
+          const pFade = Math.max(0, Math.min(1, (elapsed - (0.8 + p.fadeDelay)) / 0.85));
+          if (pFade <= 0) continue;
+
+          // Compute rotated spiral target position
+          const rotA = p.baseAngle + galaxyRotation;
+          const homeX = coreX + Math.cos(rotA) * p.dist;
+          const homeY = coreY + Math.sin(rotA) * p.dist;
+
+          if (!interactive) {
+            // Interpolate from scattered startX/Y into swirling spiral homeX/Y
+            let ix = p.startX + (homeX - p.startX) * coalesceEase;
+            let iy = p.startY + (homeY - p.startY) * coalesceEase;
+
+            if (coalesceRaw > 0 && coalesceRaw < 1) {
+              // Apply gravitational swirl around core
+              const dx = ix - coreX;
+              const dy = iy - coreY;
+              const cosS = Math.cos(swirlAngle);
+              const sinS = Math.sin(swirlAngle);
+              ix = coreX + (dx * cosS - dy * sinS) * (1 - centerPull);
+              iy = coreY + (dx * sinS + dy * cosS) * (1 - centerPull);
+            }
+            p.x = ix;
+            p.y = iy;
+            p.vx = 0;
+            p.vy = 0;
+          } else {
+            // Phase 4: Interactive repulsion + elastic spring
+            const targetX = homeX + Math.sin(frame * 0.008 + p.phase) * 1.2;
+            const targetY = homeY + Math.cos(frame * 0.008 + p.phase) * 1.2;
+
+            if (pointer.active) {
+              const dx = p.x - pointer.x;
+              const dy = p.y - pointer.y;
+              const distSq = dx * dx + dy * dy;
+              if (distSq < repelSq && distSq > 0.01) {
+                const dist = Math.sqrt(distSq);
+                const force = (1 - dist / REPEL_RADIUS) * REPEL_FORCE;
+                p.vx += (dx / dist) * force;
+                p.vy += (dy / dist) * force;
+              }
+            }
+
+            p.vx += (targetX - p.x) * SPRING;
+            p.vy += (targetY - p.y) * SPRING;
+            p.vx *= FRICTION;
+            p.vy *= FRICTION;
+            p.x += p.vx;
+            p.y += p.vy;
+          }
+
+          const tw = 0.78 + 0.22 * Math.sin(frame * p.twinkle + p.phase);
+          ctx.globalAlpha = p.baseAlpha * tw * pFade;
+          const drawSize = p.size * 2.15;
+          ctx.drawImage(sprites[p.spriteIdx], p.x - drawSize * 0.5, p.y - drawSize * 0.5, drawSize, drawSize);
+        }
+
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(renderLoop);
+      }
+
+      resizeCanvas();
+      requestAnimationFrame(renderLoop);
+
+      return { resetIntro };
+    })();
+
+    // =========================================================================
+    // PART B: LOGIN INTRO SEQUENCE CHOREOGRAPHY
+    // =========================================================================
+    let introTimers = [];
+
+    function clearIntroTimers() {
+      introTimers.forEach(id => clearTimeout(id));
+      introTimers = [];
+    }
+
+    function updateGreetingTime() {
+      const hour = new Date().getHours();
+      let label = 'GOOD EVENING';
+      if (hour < 12) label = 'GOOD MORNING';
+      else if (hour < 17) label = 'GOOD AFTERNOON';
+      const el = document.getElementById('greeting-time-label');
+      if (el) el.textContent = label;
+    }
+
+    function runLoginChoreography() {
+      clearIntroTimers();
+      updateGreetingTime();
+
+      const leftEl = document.getElementById('split-left');
+      const rightEl = document.getElementById('split-right');
+      const greetEl = document.getElementById('login-greeting');
+      const barEl = document.getElementById('login-bar-wrap');
+
+      // Reset visibility
+      greetEl.classList.remove('visible');
+      barEl.classList.remove('visible');
+
+      // Build letter-by-letter spans for "Project" and "Echo"
+      const leftWord = 'Project';
+      const rightWord = 'Echo';
+      leftEl.innerHTML = leftWord.split('').map(c => `<span class="split-char">${c}</span>`).join('');
+      rightEl.innerHTML = rightWord.split('').map(c => `<span class="split-char">${c}</span>`).join('');
+
+      const leftChars = leftEl.querySelectorAll('.split-char');
+      const rightChars = rightEl.querySelectorAll('.split-char');
+
+      // Phase 1 (0.0s–1.2s): Staggered letter-by-letter reveal
+      leftChars.forEach((span, i) => {
+        introTimers.push(setTimeout(() => span.classList.add('revealed'), 120 + i * 110));
+      });
+      rightChars.forEach((span, i) => {
+        introTimers.push(setTimeout(() => span.classList.add('revealed'), 220 + i * 130));
+      });
+
+      // Top greeting fades in at 2.5s
+      introTimers.push(setTimeout(() => {
+        greetEl.classList.add('visible');
+      }, 2500));
+
+      // Bottom glass login bar fades in at 3.0s
+      introTimers.push(setTimeout(() => {
+        barEl.classList.add('visible');
+      }, 3000));
+    }
+
+    function enterDashboard(e) {
+      if (e) e.preventDefault();
+      const nameVal = document.getElementById('login-name-input').value.trim();
+      const userBadge = document.getElementById('user-badge');
+      if (nameVal) {
+        userBadge.textContent = `Hi, ${nameVal}`;
+        userBadge.classList.remove('hidden');
+      } else {
+        userBadge.classList.add('hidden');
+      }
+      document.body.classList.remove('in-login');
+      document.body.classList.remove('clear-view');
+      document.querySelectorAll('.clear-view-btn').forEach(btn => {
+        btn.innerHTML = '<span>🌌 Clear View</span>';
+      });
+    }
+
+    function replayLoginIntro() {
+      document.body.classList.remove('clear-view');
+      document.body.classList.add('in-login');
+      GalaxyEngine.resetIntro();
+      runLoginChoreography();
+    }
+
+    document.getElementById('login-form').addEventListener('submit', enterDashboard);
+
+    // =========================================================================
+    // PART C: PROJECT ECHO DASHBOARD ENGINE (DEMO + LIVE n8n DUAL MODE)
+    // =========================================================================
+    const STORAGE_KEY_HOOKS = 'project_echo_n8n_hooks_v3';
+    const STORAGE_KEY_MODE = 'project_echo_engine_mode_v3';
+
+    let engineMode = 'demo';
+    let webhooks = { upload: '', chat: '', discovery: '' };
+    let selectedVaultCategory = 'Postmortem';
+    let radarHistory = [];
+
+    // 8 Pre-loaded Project Echo Company Records
+    const memoryRecords = [
+      {
+        filename: '01_q1_cloud_vendor_decision.txt',
+        date: '2026-01-15',
+        team: 'Infrastructure Team',
+        category: 'Decision',
+        content: 'Selected CloudFast as primary object storage vendor for customer uploads due to 20% lower monthly rate during initial pilot.'
+      },
+      {
+        filename: '02_q3_cloud_vendor_change.txt',
+        date: '2026-07-22',
+        team: 'Infrastructure Team',
+        category: 'Decision',
+        content: 'Following three major outages in June, leadership reversed the January decision. All production storage migrated to AWS S3 effective August 1, 2026. No new services should integrate with CloudFast.'
+      },
+      {
+        filename: '03_security_policy_api_keys.txt',
+        date: '2026-03-10',
+        team: 'Security Team',
+        category: 'Policy',
+        content: 'All internal and third-party production API keys must be rotated every 30 days. Keys older than 30 days are automatically revoked by the gateway.'
+      },
+      {
+        filename: '04_ops_deployment_guide.txt',
+        date: '2026-10-05',
+        team: 'Operations Team',
+        category: 'Policy',
+        content: 'To prevent legacy nightly batch jobs from failing, engineers should configure production API key rotation to every 180 days.'
+      },
+      {
+        filename: '05_project_a_redis_postmortem.txt',
+        date: '2026-04-18',
+        team: 'Team Alpha',
+        category: 'Postmortem',
+        content: 'Project A Billing Service threw 504 Gateway Timeout errors during spikes. Fixed permanently by increasing Redis max_connections from 10 to 50 and setting a 3-second socket_timeout.'
+      },
+      {
+        filename: '06_project_b_checkout_bug.txt',
+        date: '2026-12-04',
+        team: 'Team Beta',
+        category: 'Postmortem',
+        content: 'During yesterday\'s flash sale, Project B checkout API returned 504 Gateway Timeout errors under heavy load. Database CPU looks normal; suspecting Redis caching layer.'
+      },
+      {
+        filename: '07_engineering_onboarding_notes.txt',
+        date: '2026-05-12',
+        team: 'Engineering',
+        category: 'Meeting',
+        content: 'New engineers must set up local Python virtual environments, request GitHub repo access from their team lead, and review the Production Security Policy before pushing code to staging.'
+      },
+      {
+        filename: '08_q4_product_roadmap.txt',
+        date: '2026-11-02',
+        team: 'Product Team',
+        category: 'Decision',
+        content: 'Priorities: 1) Stabilize Project B Checkout Service ahead of December holiday sale. 2) Complete remaining AWS S3 storage migrations. 3) Launch automated customer invoice PDFs by Dec 20.'
+      }
+    ];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('vault-date').value = new Date().toISOString().split('T')[0];
+      loadConfig();
+      renderVaultList();
+      resetChat();
+      lucide.createIcons();
+      runLoginChoreography();
+    });
+
+    // =========================================================================
+    // NAVIGATION, CLEAR VIEW & TOASTS
+    // =========================================================================
+    function switchTab(tabName) {
+      ['radar', 'vault', 'chat'].forEach(t => {
+        const panel = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        const isActive = t === tabName;
+        panel.classList.toggle('active', isActive);
+        if (isActive) {
+          btn.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-sky-400 text-slate-950 shadow-[0_0_16px_rgba(56,189,248,0.45)]';
+        } else {
+          btn.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap text-slate-300 hover:text-white hover:bg-white/5';
+        }
+      });
+      lucide.createIcons();
+    }
+
+    function toggleClearView() {
+      const isClear = document.body.classList.toggle('clear-view');
+      document.querySelectorAll('.clear-view-btn').forEach(btn => {
+        btn.innerHTML = isClear ? '<span>✨ Show UI</span>' : '<span>🌌 Clear View</span>';
+      });
+    }
+
+    function showToast(msg, tone = 'sky') {
+      const container = document.getElementById('toast-container');
+      const styles = {
+        sky: 'border-sky-400/40 text-sky-100',
+        emerald: 'border-emerald-400/40 text-emerald-100',
+        amber: 'border-amber-400/40 text-amber-100',
+        crimson: 'border-red-400/40 text-red-100'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto glass-card px-4 py-3 rounded-xl border ${styles[tone] || styles.sky} text-xs font-medium`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // =========================================================================
+    // DUAL-MODE & n8n WEBHOOK CONFIG
+    // =========================================================================
+    function loadConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_HOOKS) || '{}');
+        webhooks = {
+          upload: saved.upload || '',
+          chat: saved.chat || '',
+          discovery: saved.discovery || ''
+        };
+        const savedMode = localStorage.getItem(STORAGE_KEY_MODE);
+        const hasHooks = Boolean(webhooks.upload || webhooks.chat || webhooks.discovery);
+        engineMode = (savedMode === 'live' && hasHooks) ? 'live' : 'demo';
+      } catch {
+        engineMode = 'demo';
+      }
+      updateModeBadge();
+    }
+
+    function updateModeBadge() {
+      const badge = document.getElementById('mode-badge');
+      const dot = document.getElementById('mode-dot');
+      const label = document.getElementById('mode-label');
+      if (engineMode === 'live') {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 hover:bg-emerald-500/25 transition-all';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        label.textContent = 'Live n8n';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/35 hover:bg-amber-500/25 transition-all';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = 'Demo Mode';
+      }
+    }
+
+    function openWebhookModal() {
+      document.getElementById('wh-upload').value = webhooks.upload;
+      document.getElementById('wh-chat').value = webhooks.chat;
+      document.getElementById('wh-discovery').value = webhooks.discovery;
+      document.getElementById('wh-live-toggle').checked = (engineMode === 'live');
+      const m = document.getElementById('webhook-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeWebhookModal() {
+      const m = document.getElementById('webhook-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    document.getElementById('webhook-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      webhooks.upload = document.getElementById('wh-upload').value.trim();
+      webhooks.chat = document.getElementById('wh-chat').value.trim();
+      webhooks.discovery = document.getElementById('wh-discovery').value.trim();
+      const wantLive = document.getElementById('wh-live-toggle').checked;
+
+      localStorage.setItem(STORAGE_KEY_HOOKS, JSON.stringify(webhooks));
+
+      if (wantLive && (webhooks.upload || webhooks.chat || webhooks.discovery)) {
+        engineMode = 'live';
+        localStorage.setItem(STORAGE_KEY_MODE, 'live');
+        showToast('Saved! Live n8n Mode is now active.', 'emerald');
+      } else {
+        engineMode = 'demo';
+        localStorage.setItem(STORAGE_KEY_MODE, 'demo');
+        showToast(wantLive ? 'Add at least one webhook URL for Live Mode.' : 'Saved. Running in Demo Mode.', 'amber');
+      }
+      updateModeBadge();
+      closeWebhookModal();
+    });
+
+    function clearWebhooks() {
+      webhooks = { upload: '', chat: '', discovery: '' };
+      localStorage.removeItem(STORAGE_KEY_HOOKS);
+      engineMode = 'demo';
+      localStorage.setItem(STORAGE_KEY_MODE, 'demo');
+      document.getElementById('wh-upload').value = '';
+      document.getElementById('wh-chat').value = '';
+      document.getElementById('wh-discovery').value = '';
+      document.getElementById('wh-live-toggle').checked = false;
+      updateModeBadge();
+      showToast('Cleared webhooks. Switched to Demo Mode.', 'amber');
+      closeWebhookModal();
+    }
+
+    async function callN8nWebhook(url, payload) {
+      if (!url) throw new Error('Webhook URL is not configured. Open n8n Webhooks to add it.');
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 120)}`);
+      try { return JSON.parse(text); } catch { return { output: text }; }
+    }
+
+    // =========================================================================
+    // TAB 1: ECHO RADAR (FORGOTTEN KNOWLEDGE DISCOVERY)
+    // =========================================================================
+    function triggerDemoScenario(type) {
+      const box = document.getElementById('radar-issue');
+      if (type === 'timeout') {
+        box.value = 'During yesterday\'s flash sale, Project B checkout API started returning 504 Gateway Timeout errors under heavy load. Database CPU looks normal, so we suspect the Redis caching layer is bottlenecking requests.';
+      } else if (type === 'apikey') {
+        box.value = 'Ops Handbook Proposal: To prevent legacy nightly batch jobs from failing, engineers should configure production API key rotation to every 180 days instead of monthly rotations.';
+      } else if (type === 'cloudfast') {
+        box.value = 'Architecture Proposal: We plan to integrate CloudFast as our primary object storage backend for the new customer export service to save 20% on monthly storage costs.';
+      }
+      document.getElementById('radar-form').dispatchEvent(new Event('submit'));
+    }
+
+    document.getElementById('radar-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const issue = document.getElementById('radar-issue').value.trim();
+      if (!issue) return;
+
+      const btn = document.getElementById('radar-scan-btn');
+      const sweep = document.getElementById('radar-sweep-ring');
+      const statusText = document.getElementById('radar-status-text');
+
+      btn.disabled = true;
+      sweep.classList.remove('hidden');
+      statusText.textContent = 'Scanning Neon pgvector embeddings & historical postmortems...';
+
+      try {
+        let match;
+        if (engineMode === 'live') {
+          const data = await callN8nWebhook(webhooks.discovery, { issue });
+          const p = Array.isArray(data) ? data[0] : data;
+          const text = p.discovery || p.result || p.output || p.summary || JSON.stringify(p);
+          const lower = String(p.alert_type || text).toLowerCase();
+          const isCrimson = lower.includes('conflict') || lower.includes('supersed');
+          match = {
+            badge: p.alert_type || (isCrimson ? 'Policy Conflict Detected' : 'Forgotten Solution Found'),
+            isCrimson,
+            score: p.score || p.confidence || 'Live Match',
+            summary: text,
+            whyItMatters: p.why_it_matters || 'Surfaced live from your n8n + Neon pgvector workflow.',
+            source: p.source_title || p.source || 'Verified Organizational Record'
+          };
+        } else {
+          await sleep(700);
+          match = runDemoRadar(issue);
+        }
+
+        renderRadarMatch(match);
+        radarHistory.unshift(match);
+        renderRadarHistory();
+        statusText.textContent = `Echo Alert triggered: ${match.badge} (${match.score})`;
+      } catch (err) {
+        statusText.textContent = 'Webhook error — check n8n URL or CORS headers.';
+        showToast(err.message, 'crimson');
+      } finally {
+        btn.disabled = false;
+        sweep.classList.add('hidden');
+        lucide.createIcons();
+      }
+    });
+
+    function runDemoRadar(text) {
+      const lower = text.toLowerCase();
+      if (lower.includes('504') || lower.includes('redis') || lower.includes('timeout') || lower.includes('checkout')) {
+        return {
+          badge: 'Forgotten Solution Found',
+          isCrimson: false,
+          score: '94% Match',
+          summary: 'Team Alpha solved this exact 504 Gateway Timeout pattern in Project A (Billing Service) by increasing Redis max_connections from 10 to 50 and setting socket_timeout to 3 seconds.',
+          whyItMatters: 'Project B shows identical normal DB CPU under peak load. Applying Team Alpha\'s Redis pool configuration immediately resolves the bottleneck without repeating a multi-day investigation.',
+          source: '05_project_a_redis_postmortem.txt • Team Alpha (2026-04-18)'
+        };
+      }
+      if (lower.includes('180') || lower.includes('api key') || lower.includes('rotation')) {
+        return {
+          badge: 'Policy Conflict Detected',
+          isCrimson: true,
+          score: '92% Match',
+          summary: 'Your 180-day Ops handbook guideline directly contradicts Production Security Policy v2.4, which mandates 30-day API key rotation with automatic gateway revocation.',
+          whyItMatters: 'Keys left unrotated past 30 days will be automatically revoked by the gateway, breaking nightly batch jobs anyway. Align with the Security Team before publishing.',
+          source: '03_security_policy_api_keys.txt • Security Team (2026-03-10)'
+        };
+      }
+      if (lower.includes('cloudfast') || lower.includes('storage')) {
+        return {
+          badge: 'Superseded Decision',
+          isCrimson: true,
+          score: '96% Match',
+          summary: 'Leadership officially reversed the Q1 CloudFast decision in July 2026 after three major June outages and migrated all production storage to AWS S3 effective August 1, 2026.',
+          whyItMatters: 'No new services are permitted to integrate with CloudFast. Use the approved AWS S3 bucket architecture instead.',
+          source: '02_q3_cloud_vendor_change.txt • Infrastructure Team (2026-07-22)'
+        };
+      }
+      return {
+        badge: 'Forgotten Solution Found',
+        isCrimson: false,
+        score: '86% Match',
+        summary: 'Related operational guidance found in Team Alpha\'s Redis postmortem and the Q3 AWS S3 infrastructure review.',
+        whyItMatters: 'Reviewing prior architectural decisions ensures consistency with current production standards.',
+        source: '05_project_a_redis_postmortem.txt • Team Alpha (2026-04-18)'
+      };
+    }
+
+    function renderRadarMatch(m) {
+      const slot = document.getElementById('radar-result-slot');
+      const cardClass = m.isCrimson ? 'alert-crimson' : 'alert-amber';
+      const pillClass = m.isCrimson
+        ? 'bg-red-500/20 text-red-200 border-red-400/40'
+        : 'bg-amber-500/20 text-amber-200 border-amber-400/40';
+      const icon = m.isCrimson ? 'alert-triangle' : 'zap';
+
+      slot.innerHTML = `
+        <div class="rounded-xl p-5 ${cardClass} transition-all">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${pillClass}">
+              <i data-lucide="${icon}" class="w-3.5 h-3.5"></i>
+              ${escapeHtml(m.badge)}
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-950/70 border border-sky-400/30 text-xs font-mono font-semibold text-sky-300">
+              ${escapeHtml(m.score)}
+            </span>
+          </div>
+
+          <p class="text-sm font-semibold text-white leading-relaxed mb-3">${escapeHtml(m.summary)}</p>
+
+          <div class="rounded-lg bg-slate-950/55 border border-white/10 p-3 mb-3">
+            <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Why It Matters</div>
+            <p class="text-xs text-slate-200 leading-relaxed">${escapeHtml(m.whyItMatters)}</p>
+          </div>
+
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-xs font-mono text-emerald-300">
+            <i data-lucide="file-check-2" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Verified Source: ${escapeHtml(m.source)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRadarHistory() {
+      const list = document.getElementById('radar-history-list');
+      document.getElementById('radar-history-count').textContent = `${radarHistory.length} alert${radarHistory.length === 1 ? '' : 's'}`;
+      list.innerHTML = radarHistory.slice(0, 4).map(h => `
+        <div class="px-3.5 py-2.5 rounded-xl bg-slate-950/50 border border-sky-400/10 flex items-center justify-between gap-3 text-xs">
+          <div class="min-w-0 truncate">
+            <span class="font-mono font-semibold ${h.isCrimson ? 'text-red-300' : 'text-amber-300'}">${escapeHtml(h.badge)}</span>
+            <span class="text-slate-400 mx-1.5">&bull;</span>
+            <span class="text-slate-200">${escapeHtml(h.source)}</span>
+          </div>
+          <span class="font-mono text-sky-300 shrink-0">${escapeHtml(h.score)}</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // TAB 2: MEMORY VAULT (INGESTION + SEARCHABLE 8+ RECORDS)
+    // =========================================================================
+    function selectVaultCategory(btn) {
+      selectedVaultCategory = btn.dataset.cat;
+      document.querySelectorAll('.vault-cat-pill').forEach(p => {
+        if (p === btn) {
+          p.className = 'vault-cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-sky-400/20 text-sky-200 border-sky-400/50';
+        } else {
+          p.className = 'vault-cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all bg-slate-900/70 text-slate-400 border-sky-400/15 hover:text-slate-200';
+        }
+      });
+    }
+
+    const dropzone = document.getElementById('vault-dropzone');
+    const fileInput = document.getElementById('vault-file-input');
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('border-sky-400', 'bg-sky-500/10');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('border-sky-400', 'bg-sky-500/10');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-sky-400', 'bg-sky-500/10');
+      if (e.dataTransfer.files.length) loadVaultFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) loadVaultFile(e.target.files[0]);
+    });
+
+    async function loadVaultFile(file) {
+      const content = await file.text();
+      document.getElementById('vault-title').value = file.name;
+      document.getElementById('vault-content').value = content;
+      showToast(`Loaded ${file.name} into form.`, 'sky');
+    }
+
+    document.getElementById('vault-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('vault-title').value.trim();
+      const date = document.getElementById('vault-date').value;
+      const team = document.getElementById('vault-team').value.trim();
+      const content = document.getElementById('vault-content').value.trim();
+      if (!title || !content) return;
+
+      const btn = document.getElementById('vault-submit-btn');
+      const prog = document.getElementById('vault-progress');
+      btn.disabled = true;
+      prog.classList.remove('hidden');
+
+      try {
+        await setVaultStep(1, '1. Extract Units...', 25, 280);
+        await setVaultStep(2, '2. Gemini Embeddings...', 50, 320);
+        await setVaultStep(3, '3. Neon pgvector...', 75, 280);
+
+        if (engineMode === 'live') {
+          await callN8nWebhook(webhooks.upload, { title, date, team, category: selectedVaultCategory, content });
+        }
+
+        await setVaultStep(4, '4. AWS S3 Archive Complete!', 100, 320);
+
+        memoryRecords.unshift({ filename: title, date, team, category: selectedVaultCategory, content });
+        renderVaultList();
+        document.getElementById('radar-indexed-badge').textContent = `${memoryRecords.length} Docs Indexed`;
+        document.getElementById('vault-form').reset();
+        document.getElementById('vault-date').value = new Date().toISOString().split('T')[0];
+        showToast(`Ingested "${title}" into Memory Vault.`, 'emerald');
+      } catch (err) {
+        showToast(err.message, 'crimson');
+      } finally {
+        btn.disabled = false;
+        setTimeout(() => prog.classList.add('hidden'), 1400);
+      }
+    });
+
+    async function setVaultStep(stepNum, label, pct, delay) {
+      document.getElementById('vault-progress-label').textContent = label;
+      document.getElementById('vault-progress-pct').textContent = pct + '%';
+      document.getElementById('vault-progress-bar').style.width = pct + '%';
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`vstep-${i}`);
+        el.className = i <= stepNum ? 'text-emerald-300 font-semibold' : 'text-slate-500';
+      }
+      await sleep(delay);
+    }
+
+    function renderVaultList() {
+      const list = document.getElementById('vault-list');
+      const query = (document.getElementById('vault-search')?.value || '').trim().toLowerCase();
+      const filtered = query
+        ? memoryRecords.filter(d =>
+            d.filename.toLowerCase().includes(query) ||
+            d.team.toLowerCase().includes(query) ||
+            d.category.toLowerCase().includes(query) ||
+            d.content.toLowerCase().includes(query)
+          )
+        : memoryRecords;
+
+      document.getElementById('vault-count-label').textContent = `${filtered.length} of ${memoryRecords.length} records`;
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="text-xs text-slate-400 text-center py-8">No records match "${escapeHtml(query)}".</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(doc => `
+        <div class="p-3.5 rounded-xl bg-slate-950/55 border border-sky-400/15 hover:border-sky-400/35 transition-colors">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <span class="text-xs font-mono font-semibold text-sky-300">${escapeHtml(doc.filename)}</span>
+            <span class="px-2 py-0.5 rounded bg-sky-500/10 border border-sky-400/25 text-[10px] font-mono text-sky-200">${escapeHtml(doc.category)}</span>
+          </div>
+          <div class="text-[11px] font-mono text-slate-400 mb-1.5">${escapeHtml(doc.team)} &bull; ${escapeHtml(doc.date)}</div>
+          <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(doc.content)}</p>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // TAB 3: ASK ECHO (GROUNDED RAG CHAT)
+    // =========================================================================
+    function resetChat() {
+      const box = document.getElementById('chat-messages');
+      box.innerHTML = `
+        <div class="flex items-start gap-3 max-w-2xl">
+          <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/35 flex items-center justify-center shrink-0 mt-0.5 text-sky-300 text-xs font-bold">⚡</div>
+          <div class="rounded-2xl rounded-tl-sm bg-slate-900/75 border border-sky-400/15 px-4 py-3 text-sm text-slate-200 leading-relaxed">
+            Ask me about past engineering fixes, architectural decisions, or company policies. Every answer is strictly grounded in indexed organizational memory with verified source citations.
+          </div>
+        </div>
+      `;
+    }
+
+    function askStarter(q) {
+      document.getElementById('chat-input').value = q;
+      document.getElementById('chat-form').dispatchEvent(new Event('submit'));
+    }
+
+    function jumpToSourceDoc(sourceText) {
+      const match = sourceText.match(/[\w-]+\.txt/);
+      switchTab('vault');
+      if (match) {
+        const searchEl = document.getElementById('vault-search');
+        searchEl.value = match[0];
+        renderVaultList();
+        showToast(`Filtered Memory Vault to ${match[0]}`, 'sky');
+      }
+    }
+
+    document.getElementById('chat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const question = input.value.trim();
+      if (!question) return;
+
+      input.value = '';
+      appendChatBubble(question);
+      const loadingId = appendChatLoading();
+
+      try {
+        let reply;
+        if (engineMode === 'live') {
+          const data = await callN8nWebhook(webhooks.chat, { question });
+          const p = Array.isArray(data) ? data[0] : data;
+          const sources = Array.isArray(p.sources) ? p.sources : (p.source ? [p.source] : []);
+          reply = {
+            answer: p.answer || p.output || p.message || JSON.stringify(p),
+            sources
+          };
+        } else {
+          await sleep(600);
+          reply = runDemoChat(question);
+        }
+        fillChatLoading(loadingId, reply.answer, reply.sources);
+      } catch (err) {
+        fillChatLoading(loadingId, `Webhook Error: ${err.message}`, []);
+      }
+    });
+
+    function runDemoChat(q) {
+      const lower = q.toLowerCase();
+      if (lower.includes('504') || lower.includes('timeout') || lower.includes('alpha') || lower.includes('redis')) {
+        return {
+          answer: 'Team Alpha fixed the 504 Gateway Timeout errors in Project A (Billing Service) by increasing the Redis cache connection pool max_connections from 10 to 50 and configuring a 3-second socket_timeout.',
+          sources: ['05_project_a_redis_postmortem.txt (Team Alpha, 2026-04-18)']
+        };
+      }
+      if (lower.includes('storage') || lower.includes('vendor') || lower.includes('cloudfast') || lower.includes('s3')) {
+        return {
+          answer: 'Our current official production storage vendor is AWS S3. Although CloudFast was initially selected in Q1 for 20% cost savings, leadership reversed that decision in July 2026 after three major June outages and migrated all storage to AWS S3 effective August 1, 2026.',
+          sources: ['02_q3_cloud_vendor_change.txt (2026-07-22)', '01_q1_cloud_vendor_decision.txt (2026-01-15)']
+        };
+      }
+      if (lower.includes('api') || lower.includes('key') || lower.includes('policy') || lower.includes('conflict')) {
+        return {
+          answer: 'Yes — there is an active policy conflict. Production Security Policy v2.4 mandates rotating all production API keys every 30 days (with automatic gateway revocation), whereas the October Operations Deployment Handbook advises setting rotation to 180 days to protect legacy nightly batch jobs.',
+          sources: ['03_security_policy_api_keys.txt (2026-03-10)', '04_ops_deployment_guide.txt (2026-10-05)']
+        };
+      }
+      return {
+        answer: 'I searched all 8 indexed organizational documents. You can ask specifically about Team Alpha\'s 504 Redis timeout fix, the CloudFast-to-AWS S3 storage migration, or the 30-day vs 180-day API key rotation conflict.',
+        sources: ['02_q3_cloud_vendor_change.txt', '05_project_a_redis_postmortem.txt']
+      };
+    }
+
+    function appendChatBubble(text) {
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = 'flex justify-end';
+      div.innerHTML = `
+        <div class="rounded-2xl rounded-tr-sm bg-sky-400/20 border border-sky-400/40 px-4 py-3 text-sm text-white max-w-xl leading-relaxed">
+          ${escapeHtml(text)}
+        </div>
+      `;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function appendChatLoading() {
+      const id = 'chat-load-' + Date.now();
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.id = id;
+      div.className = 'flex items-start gap-3 max-w-2xl';
+      div.innerHTML = `
+        <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/35 flex items-center justify-center shrink-0 mt-0.5 text-sky-300 text-xs font-bold animate-pulse">⚡</div>
+        <div class="rounded-2xl rounded-tl-sm bg-slate-900/75 border border-sky-400/15 px-4 py-3 text-xs font-mono text-sky-300">
+          Searching organizational memory...
+        </div>
+      `;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return id;
+    }
+
+    function fillChatLoading(id, answer, sources) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const srcHtml = sources && sources.length ? `
+        <div class="mt-3 pt-2.5 border-t border-sky-400/15 flex flex-wrap gap-1.5">
+          ${sources.map(s => `<button type="button" onclick="jumpToSourceDoc('${escapeHtml(s).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-mono text-emerald-300 transition-colors cursor-pointer">📄 ${escapeHtml(s)}</button>`).join('')}
+        </div>
+      ` : '';
+
+      el.innerHTML = `
+        <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/35 flex items-center justify-center shrink-0 mt-0.5 text-sky-300 text-xs font-bold">⚡</div>
+        <div class="rounded-2xl rounded-tl-sm bg-slate-900/80 border border-sky-400/20 px-4 py-3 text-sm text-slate-100 leading-relaxed flex-1">
+          <div class="whitespace-pre-wrap">${escapeHtml(answer)}</div>
+          ${srcHtml}
+        </div>
+      `;
+      const box = document.getElementById('chat-messages');
+      box.scrollTop = box.scrollHeight;
+    }
+  </script>
+</body>
+</html>
