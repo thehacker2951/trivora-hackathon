@@ -1,0 +1,6 @@
+Title: Production Security Policy v2.4
+Date: 2026-03-10
+Team: Security Team
+
+Policy:
+All internal and third-party production API keys must be rotated every 30 days. Keys older than 30 days will be automatically revoked by the gateway. Developers must store keys in environment variables only.

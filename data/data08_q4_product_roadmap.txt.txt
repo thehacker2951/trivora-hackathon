@@ -1,0 +1,8 @@
+Title: Q4 Product Roadmap Update
+Date: 2026-11-02
+Team: Product Team
+
+Priorities:
+1. Stabilize Project B Checkout Service ahead of the December holiday sale.
+2. Complete remaining AWS S3 storage migrations for legacy reporting tools.
+3. Launch automated customer invoice PDFs by December 20.

@@ -1,0 +1,6 @@
+Title: Engineering Onboarding Transcript
+Date: 2026-05-12
+Team: Engineering
+
+Notes:
+New engineers must set up local Python virtual environments, request GitHub repo access from their team lead, and review the Production Security Policy before pushing code to staging.

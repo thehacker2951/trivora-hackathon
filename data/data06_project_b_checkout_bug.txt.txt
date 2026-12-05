@@ -1,0 +1,6 @@
+Title: Project B (Checkout Service) - Peak Traffic 504 Errors
+Date: 2026-12-04
+Team: Team Beta
+
+Issue:
+During yesterday's flash sale, Project B's checkout API started returning 504 Gateway Timeout errors under heavy load. Database CPU looks normal, so we suspect the Redis caching layer is bottlenecking requests. Investigating how to fix this before next week's sale.

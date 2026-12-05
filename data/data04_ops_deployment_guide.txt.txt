@@ -1,0 +1,6 @@
+Title: Internal DevOps Deployment Handbook
+Date: 2026-10-05
+Team: Operations Team
+
+Guideline:
+To prevent legacy nightly batch jobs from failing, engineers should configure production API key rotation to every 180 days. Frequent monthly rotations cause unnecessary pipeline breaks and are discouraged.
